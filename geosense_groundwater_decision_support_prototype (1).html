@@ -1,0 +1,2825 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light" data-map-style="street">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GeoSense — Before You Drill, Know Your Ground</title>
+
+  <!-- Google Fonts: Inter & Noto Sans Tamil -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+Tamil:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Leaflet.js CSS & JS CDN -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+
+  <style>
+    /* =====================================================================
+       THEME VARIABLES (LIGHT MODE DEFAULT & DARK MODE)
+       ===================================================================== */
+    :root {
+      --bg-page: #f4f7f5;
+      --bg-card: #ffffff;
+      --bg-subtle: #eef3f0;
+      --bg-input: #f8faf9;
+      --bg-header: rgba(255, 255, 255, 0.96);
+      --text-primary: #132217;
+      --text-secondary: #4a5d50;
+      --text-muted: #6b7d71;
+      --border-color: #dce5df;
+      --brand-green: #1A5D1A;
+      --brand-green-hover: #134613;
+      --brand-emerald: #2E7D32;
+      --brand-soft: #e7f4e8;
+      --shadow-card: 0 4px 20px rgba(15, 35, 20, 0.05);
+      --table-stripe: #f7faf8;
+    }
+
+    html[data-theme="dark"] {
+      --bg-page: #0c1410;
+      --bg-card: #131f19;
+      --bg-subtle: #1a2a22;
+      --bg-input: #0f1914;
+      --bg-header: rgba(19, 31, 25, 0.96);
+      --text-primary: #edf5ef;
+      --text-secondary: #b4c8ba;
+      --text-muted: #869e8e;
+      --border-color: #253a2f;
+      --brand-green: #2E7D32;
+      --brand-green-hover: #388e3c;
+      --brand-emerald: #4caf50;
+      --brand-soft: rgba(46, 125, 50, 0.2);
+      --shadow-card: 0 6px 24px rgba(0, 0, 0, 0.35);
+      --table-stripe: #17261f;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      font-family: 'Inter', 'Noto Sans Tamil', system-ui, -apple-system, sans-serif;
+      background-color: var(--bg-page);
+      color: var(--text-primary);
+      transition: background-color 0.25s ease, color 0.25s ease;
+      overflow-x: hidden;
+    }
+
+    .gs-card {
+      background-color: var(--bg-card);
+      border: 1px solid var(--border-color);
+      box-shadow: var(--shadow-card);
+      transition: background-color 0.25s ease, border-color 0.25s ease;
+    }
+
+    .gs-subtle {
+      background-color: var(--bg-subtle);
+      border: 1px solid var(--border-color);
+    }
+
+    .gs-input {
+      background-color: var(--bg-input);
+      color: var(--text-primary);
+      border: 1px solid var(--border-color);
+      transition: border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+    .gs-input:focus {
+      outline: none;
+      border-color: var(--brand-emerald);
+      box-shadow: 0 0 0 3px rgba(46, 125, 50, 0.18);
+    }
+    .gs-input::placeholder {
+      color: var(--text-muted);
+    }
+
+    .gs-header {
+      background-color: var(--bg-header);
+      border-bottom: 1px solid var(--border-color);
+      backdrop-filter: blur(10px);
+    }
+
+    .gs-text-sec { color: var(--text-secondary); }
+    .gs-text-muted { color: var(--text-muted); }
+    .gs-border { border-color: var(--border-color); }
+
+    .gs-btn-primary {
+      background-color: var(--brand-green);
+      color: #ffffff;
+      transition: background-color 0.2s ease, transform 0.15s ease;
+    }
+    .gs-btn-primary:hover {
+      background-color: var(--brand-green-hover);
+    }
+    .gs-btn-primary:active {
+      transform: scale(0.99);
+    }
+
+    .gs-table tr:nth-child(even) {
+      background-color: var(--table-stripe);
+    }
+
+    /* Map containers */
+    .leaflet-map-box {
+      width: 100%;
+      z-index: 1;
+      border-radius: 0.75rem;
+    }
+    #map-stage2 { height: 420px; }
+    #map-stage3 { height: 430px; }
+    #map-stage4 { height: 420px; }
+    #map-stage5 { height: 280px; }
+
+    /* Custom Pulsing Map Pin */
+    .geosense-pin-wrap {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .geosense-pin-dot {
+      width: 22px;
+      height: 22px;
+      background: #1A5D1A;
+      border: 3px solid #ffffff;
+      border-radius: 50%;
+      box-shadow: 0 3px 12px rgba(0, 0, 0, 0.4);
+      position: relative;
+    }
+    .geosense-pin-dot::after {
+      content: '';
+      position: absolute;
+      inset: -8px;
+      border-radius: 50%;
+      border: 2px solid #2E7D32;
+      animation: pulseRing 1.8s infinite ease-out;
+    }
+    @keyframes pulseRing {
+      0% { transform: scale(0.75); opacity: 0.85; }
+      100% { transform: scale(1.75); opacity: 0; }
+    }
+
+    /* Toggle Switch */
+    .switch-input:checked + .switch-track {
+      background-color: #2E7D32;
+    }
+    .switch-input:checked + .switch-track .switch-thumb {
+      transform: translateX(18px);
+    }
+
+    /* Stage visibility */
+    .stage-view {
+      display: none;
+      animation: fadeSlide 0.28s ease;
+    }
+    .stage-view.active {
+      display: block;
+    }
+    @keyframes fadeSlide {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* Dark mode Leaflet popup readability */
+    html[data-theme="dark"] .leaflet-popup-content-wrapper,
+    html[data-theme="dark"] .leaflet-popup-tip {
+      background: #1a2a22;
+      color: #edf5ef;
+      border: 1px solid #2d4638;
+    }
+
+    /* Dark mode crisp Esri Street tile filter (applies ONLY to Street tiles, never Satellite or markers/polygons) */
+    html[data-theme="dark"][data-map-style="street"] .leaflet-tile-pane {
+      filter: invert(92%) hue-rotate(180deg) brightness(95%) contrast(90%);
+    }
+
+    /* Print Styling for Stage 5 Site Report */
+    @media print {
+      body {
+        background: #ffffff !important;
+        color: #111827 !important;
+      }
+      .no-print {
+        display: none !important;
+      }
+      .stage-view {
+        display: none !important;
+      }
+      #stage-5 {
+        display: block !important;
+      }
+      .gs-card, .gs-subtle {
+        background: #ffffff !important;
+        color: #111827 !important;
+        border: 1px solid #cbd5e1 !important;
+        box-shadow: none !important;
+      }
+      .gs-text-sec, .gs-text-muted {
+        color: #374151 !important;
+      }
+      #map-stage5 {
+        height: 240px !important;
+        page-break-inside: avoid;
+      }
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- TOAST NOTIFICATION (Replaces alert()) -->
+  <div id="toast" class="fixed bottom-5 right-5 z-[1000] hidden items-center gap-2.5 bg-slate-900 text-white px-4 py-3 rounded-xl shadow-xl text-sm font-medium no-print">
+    <svg class="w-4 h-4 text-emerald-400 shrink-0" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+      <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
+    </svg>
+    <span id="toast-text">Notification</span>
+  </div>
+
+  <!-- OPERATOR QUOTE MODAL -->
+  <div id="operator-modal" class="fixed inset-0 z-[900] hidden items-center justify-center bg-black/60 backdrop-blur-xs p-4 no-print">
+    <div class="gs-card rounded-2xl max-w-md w-full p-6 relative">
+      <button type="button" onclick="closeOperatorModal()" class="absolute top-4 right-4 p-1.5 rounded-lg gs-subtle hover:opacity-80" aria-label="Close">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+        </svg>
+      </button>
+      <span class="inline-block px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-100 text-amber-900 mb-2" data-i18n="sampleDemoTag">
+        Sample Demo Data
+      </span>
+      <h3 id="modal-op-name" class="text-lg font-extrabold">Operator Name</h3>
+      <p id="modal-op-loc" class="text-xs gs-text-sec mt-0.5">District, Tamil Nadu</p>
+
+      <div class="mt-4 space-y-2 text-sm gs-subtle rounded-xl p-3.5">
+        <div class="flex justify-between">
+          <span class="gs-text-muted" data-i18n="opRigLabel">Rig Type:</span>
+          <span id="modal-op-rig" class="font-semibold text-right"></span>
+        </div>
+        <div class="flex justify-between">
+          <span class="gs-text-muted" data-i18n="opExpLabel">Experience:</span>
+          <span id="modal-op-exp" class="font-semibold"></span>
+        </div>
+        <div class="flex justify-between">
+          <span class="gs-text-muted" data-i18n="opPhoneLabel">Sample Phone:</span>
+          <span id="modal-op-phone" class="font-mono font-bold text-emerald-700 dark:text-emerald-400"></span>
+        </div>
+      </div>
+
+      <form id="quote-form" onsubmit="submitQuoteRequest(event)" class="mt-4 space-y-3">
+        <div>
+          <label class="block text-xs font-semibold gs-text-sec mb-1" data-i18n="quoteYourName">Your Name / Farm Name</label>
+          <input id="quote-name" type="text" required class="w-full px-3 py-2 rounded-xl text-sm gs-input" placeholder="e.g., Murugan Farms" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold gs-text-sec mb-1" data-i18n="quoteYourPhone">Contact Number</label>
+          <input id="quote-phone" type="tel" required class="w-full px-3 py-2 rounded-xl text-sm gs-input" placeholder="+91 98XXX XXXXX" />
+        </div>
+        <div class="flex gap-2 pt-1">
+          <button type="submit" class="flex-1 py-2.5 px-4 rounded-xl gs-btn-primary text-sm font-semibold" data-i18n="quoteSubmitBtn">
+            Request Sample Quote
+          </button>
+          <button type="button" onclick="closeOperatorModal()" class="py-2.5 px-4 rounded-xl gs-subtle text-sm font-semibold" data-i18n="cancelBtn">
+            Close
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- =======================================================================
+       PERSISTENT TOP HEADER (Visible in Stages 2–5)
+       ======================================================================= -->
+  <header id="app-header" class="gs-header sticky top-0 z-40 hidden no-print">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+      <!-- Left: Logo & Name -->
+      <button type="button" onclick="goToStage(2)" class="flex items-center gap-2.5 text-left group">
+        <div class="w-10 h-10 rounded-xl bg-[#1A5D1A] flex items-center justify-center shadow-sm shrink-0">
+          <!-- GeoSense Custom SVG Logo (Droplet + Pin + Terrain) -->
+          <svg class="w-6 h-6 text-white" viewBox="0 0 32 32" fill="none">
+            <path d="M16 3C16 3 7 12.2 7 18.5C7 23.47 11.03 27.5 16 27.5C20.97 27.5 25 23.47 25 18.5C25 12.2 16 3 16 3Z" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" />
+            <path d="M10.5 21.5L14 17.5L17 20.5L21.5 15.5" stroke="#86efac" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" />
+            <circle cx="16" cy="12" r="2" fill="#ffffff" />
+          </svg>
+        </div>
+        <div>
+          <div class="text-lg font-extrabold tracking-tight text-[#1A5D1A] dark:text-emerald-400 leading-none">GeoSense</div>
+          <div class="text-[11px] gs-text-muted font-medium mt-0.5" data-i18n="sdgShort">SDG 15 · Life on Land</div>
+        </div>
+      </button>
+
+      <!-- Right: User Badge, Lang Toggle, Theme Toggle, Logout -->
+      <div class="flex items-center flex-wrap gap-2">
+        <div id="user-badge" class="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-xl gs-subtle text-xs font-semibold">
+          <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+          <span id="user-badge-name">Demo User</span>
+        </div>
+
+        <!-- Language Switcher -->
+        <div class="inline-flex items-center p-0.5 rounded-xl gs-subtle">
+          <button type="button" onclick="setLanguage('en')" class="lang-btn-en px-2.5 py-1 rounded-lg text-xs font-bold transition-all">EN</button>
+          <button type="button" onclick="setLanguage('ta')" class="lang-btn-ta px-2.5 py-1 rounded-lg text-xs font-bold transition-all">தமிழ்</button>
+        </div>
+
+        <!-- Light / Dark Toggle -->
+        <button type="button" onclick="toggleTheme()" class="p-2 rounded-xl gs-subtle hover:opacity-85 transition-opacity" title="Toggle Light/Dark Mode" aria-label="Toggle Theme">
+          <span class="theme-icon-sun hidden text-amber-400">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <circle cx="12" cy="12" r="4" /><path stroke-linecap="round" d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32l1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41m11.32-11.32l1.41-1.41" />
+            </svg>
+          </span>
+          <span class="theme-icon-moon text-slate-700">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z" />
+            </svg>
+          </span>
+        </button>
+
+        <!-- Logout -->
+        <button type="button" onclick="logout()" class="px-3 py-1.5 rounded-xl text-xs font-semibold border border-red-300 text-red-600 hover:bg-red-50 dark:border-red-800 dark:text-red-400 dark:hover:bg-red-950/40 transition-colors" data-i18n="logoutBtn">
+          Logout
+        </button>
+      </div>
+    </div>
+
+    <!-- Interactive 5-Stage Progress Stepper -->
+    <div class="border-t gs-border">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 py-2.5 overflow-x-auto">
+        <div id="stepper-container" class="flex items-center justify-between min-w-[540px] gap-2">
+          <!-- Rendered dynamically by JS -->
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- =======================================================================
+       STAGE 1: LANDING PAGE (BRANDING FIRST, AUTH BELOW)
+       ======================================================================= -->
+  <section id="stage-1" class="stage-view active flex-1">
+    <!-- Top bar for Landing Page -->
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 py-4 flex items-center justify-between">
+      <span class="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-bold bg-[#e7f4e8] text-[#1A5D1A] dark:bg-emerald-950 dark:text-emerald-300 border border-[#1A5D1A]/20">
+        <span class="w-2 h-2 rounded-full bg-[#2E7D32]"></span>
+        <span data-i18n="sdgFullBadge">UN SDG 15: Life on Land · Prototype</span>
+      </span>
+
+      <div class="flex items-center gap-2">
+        <div class="inline-flex items-center p-0.5 rounded-xl gs-subtle">
+          <button type="button" onclick="setLanguage('en')" class="lang-btn-en px-2.5 py-1 rounded-lg text-xs font-bold transition-all">EN</button>
+          <button type="button" onclick="setLanguage('ta')" class="lang-btn-ta px-2.5 py-1 rounded-lg text-xs font-bold transition-all">தமிழ்</button>
+        </div>
+        <button type="button" onclick="toggleTheme()" class="p-2 rounded-xl gs-subtle hover:opacity-85" aria-label="Toggle Theme">
+          <span class="theme-icon-sun hidden text-amber-400">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <circle cx="12" cy="12" r="4" /><path stroke-linecap="round" d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32l1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41m11.32-11.32l1.41-1.41" />
+            </svg>
+          </span>
+          <span class="theme-icon-moon text-slate-700">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z" />
+            </svg>
+          </span>
+        </button>
+      </div>
+    </div>
+
+    <div class="max-w-md mx-auto px-4 pt-4 pb-12">
+      <!-- 1. GEOSENSE BRANDING FIRST -->
+      <div class="text-center mb-7">
+        <div class="w-20 h-20 mx-auto rounded-2xl bg-[#1A5D1A] flex items-center justify-center shadow-lg mb-4">
+          <svg class="w-12 h-12 text-white" viewBox="0 0 32 32" fill="none">
+            <path d="M16 3C16 3 7 12.2 7 18.5C7 23.47 11.03 27.5 16 27.5C20.97 27.5 25 23.47 25 18.5C25 12.2 16 3 16 3Z" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" />
+            <path d="M10.5 21.5L14 17.5L17 20.5L21.5 15.5" stroke="#86efac" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" />
+            <circle cx="16" cy="12" r="2.2" fill="#ffffff" />
+          </svg>
+        </div>
+        <h1 class="text-3xl sm:text-4xl font-extrabold tracking-tight text-[#1A5D1A] dark:text-emerald-400">
+          GeoSense
+        </h1>
+        <p class="text-base sm:text-lg font-semibold mt-1.5" data-i18n="tagline">
+          Before You Drill, Know Your Ground.
+        </p>
+        <p class="text-xs sm:text-sm gs-text-sec mt-1" data-i18n="landingSub">
+          AI &amp; GIS-assisted groundwater site-selection decision support for Tamil Nadu
+        </p>
+      </div>
+
+      <!-- 2. AUTHENTICATION CARD DIRECTLY BELOW BRANDING -->
+      <div class="gs-card rounded-2xl p-6">
+        <!-- Switchable Tabs -->
+        <div class="grid grid-cols-2 gap-1.5 p-1 rounded-xl gs-subtle mb-5">
+          <button type="button" id="tab-login" onclick="switchAuthTab('login')" class="py-2 rounded-lg text-sm font-bold bg-[#1A5D1A] text-white shadow-sm transition-all" data-i18n="tabSignIn">
+            Sign In / Login
+          </button>
+          <button type="button" id="tab-signup" onclick="switchAuthTab('signup')" class="py-2 rounded-lg text-sm font-bold gs-text-sec transition-all" data-i18n="tabCreateAcc">
+            Create Account
+          </button>
+        </div>
+
+        <!-- Login Form -->
+        <form id="form-login" onsubmit="handleAuthSubmit(event, 'login')" class="space-y-4">
+          <div>
+            <label class="block text-xs font-semibold gs-text-sec mb-1" data-i18n="labelEmail">Email Address</label>
+            <input id="login-email" type="email" required value="farmer.coimbatore@geosense.in" class="w-full px-3.5 py-2.5 rounded-xl text-sm gs-input" placeholder="you@example.com" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold gs-text-sec mb-1" data-i18n="labelPassword">Password</label>
+            <input id="login-password" type="password" required value="demo1234" class="w-full px-3.5 py-2.5 rounded-xl text-sm gs-input" placeholder="••••••••" />
+          </div>
+          <button type="submit" class="w-full py-3 rounded-xl gs-btn-primary text-sm font-bold shadow-sm" data-i18n="btnSignIn">
+            Sign In to GeoSense
+          </button>
+        </form>
+
+        <!-- Create Account Form -->
+        <form id="form-signup" onsubmit="handleAuthSubmit(event, 'signup')" class="space-y-3.5 hidden">
+          <div>
+            <label class="block text-xs font-semibold gs-text-sec mb-1" data-i18n="labelFullName">Full Name</label>
+            <input id="signup-name" type="text" required class="w-full px-3.5 py-2.5 rounded-xl text-sm gs-input" placeholder="e.g., Senthil Kumar" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold gs-text-sec mb-1" data-i18n="labelRole">I am a</label>
+            <select id="signup-role" class="w-full px-3.5 py-2.5 rounded-xl text-sm gs-input">
+              <option value="Farmer" data-i18n="roleFarmer">Farmer</option>
+              <option value="Borewell Contractor" data-i18n="roleContractor">Borewell Contractor</option>
+              <option value="Researcher" data-i18n="roleResearcher">Researcher / Hydrogeologist</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold gs-text-sec mb-1" data-i18n="labelEmail">Email Address</label>
+            <input id="signup-email" type="email" required class="w-full px-3.5 py-2.5 rounded-xl text-sm gs-input" placeholder="you@example.com" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold gs-text-sec mb-1" data-i18n="labelPassword">Password</label>
+            <input id="signup-password" type="password" required class="w-full px-3.5 py-2.5 rounded-xl text-sm gs-input" placeholder="Create password" />
+          </div>
+          <button type="submit" class="w-full py-3 rounded-xl gs-btn-primary text-sm font-bold shadow-sm" data-i18n="btnCreateAcc">
+            Create Account &amp; Continue
+          </button>
+        </form>
+
+        <!-- Divider + Quick Demo Login -->
+        <div class="relative my-5">
+          <div class="absolute inset-0 flex items-center"><div class="w-full border-t gs-border"></div></div>
+          <div class="relative flex justify-center text-xs"><span class="px-2.5 gs-card border-0 gs-text-muted" data-i18n="orDivider">OR</span></div>
+        </div>
+
+        <button type="button" onclick="quickDemoLogin()" class="w-full py-2.5 px-4 rounded-xl gs-subtle hover:opacity-90 text-sm font-bold text-[#1A5D1A] dark:text-emerald-400 flex items-center justify-center gap-2 transition-all">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z" />
+          </svg>
+          <span data-i18n="quickDemoBtn">Quick Demo Login (Ideathon Judges)</span>
+        </button>
+      </div>
+
+      <p class="text-center text-xs gs-text-muted mt-6">
+        KIT Coimbatore · Team: Deepthi (CSC), Rijoan (AIML), Raghavan (AIML), Abishek (CSBS)
+      </p>
+    </div>
+  </section>
+
+  <!-- =======================================================================
+       STAGE 2: USER DASHBOARD & TAMIL NADU SEARCH
+       ======================================================================= -->
+  <section id="stage-2" class="stage-view max-w-7xl w-full mx-auto px-4 sm:px-6 py-6 space-y-6">
+    <!-- Hero / Overview Card -->
+    <div class="gs-card rounded-2xl p-6 sm:p-8 relative overflow-hidden">
+      <div class="max-w-3xl">
+        <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-[#e7f4e8] text-[#1A5D1A] dark:bg-emerald-950 dark:text-emerald-300 mb-3">
+          <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+          <span data-i18n="stage2Badge">Stage 2 · Overview &amp; Location Search</span>
+        </span>
+        <h2 class="text-2xl sm:text-3xl font-extrabold tracking-tight" data-i18n="dashTitle">
+          Evidence-Informed Groundwater Decision Support for Tamil Nadu
+        </h2>
+        <p class="text-sm sm:text-base gs-text-sec mt-2.5 leading-relaxed" data-i18n="dashDesc">
+          GeoSense unifies GIS aquifer maps, rock geology, terrain slope, monsoon rainfall, and nearby borewell records into one clear view. Built for farmers and borewell contractors to compare groundwater potential, depth ranges, and local risks before spending on drilling.
+        </p>
+
+        <div class="flex flex-wrap gap-3 mt-5">
+          <a href="#tn-map-explorer" class="px-5 py-2.5 rounded-xl gs-btn-primary text-sm font-bold inline-flex items-center gap-2">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M17.657 16.657L13.414 20.9a2 2 0 01-2.828 0l-4.243-4.243a8 8 0 1111.314 0z" />
+              <circle cx="12" cy="11" r="3" />
+            </svg>
+            <span data-i18n="scrollToMapBtn">Scroll to Tamil Nadu Map</span>
+          </a>
+          <div class="px-4 py-2.5 rounded-xl gs-subtle text-xs sm:text-sm font-semibold gs-text-sec inline-flex items-center gap-2">
+            <span class="w-2 h-2 rounded-full bg-amber-500"></span>
+            <span data-i18n="honestTag">Transparent Confidence · Not a Drilling Guarantee</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Demo Testimonials Section -->
+    <div>
+      <div class="flex items-center justify-between mb-3">
+        <h3 class="text-base sm:text-lg font-extrabold" data-i18n="testimonialsHeading">
+          How Farmers &amp; Contractors Use GeoSense
+        </h3>
+        <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-100 text-amber-900 dark:bg-amber-950 dark:text-amber-300" data-i18n="demoTestimonialsTag">
+          Demo Testimonials
+        </span>
+      </div>
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <!-- Testimonial 1 -->
+        <div class="gs-card rounded-2xl p-5 flex flex-col justify-between">
+          <p class="text-sm gs-text-sec leading-relaxed italic" data-i18n="test1Quote">
+            "Before checking GeoSense, we only relied on informal guesses. Seeing the Pollachi aquifer zone and nearby well depths in Tamil helped our family plan a geophysical survey first."
+          </p>
+          <div class="flex items-center gap-3 mt-4 pt-3 border-t gs-border">
+            <div class="w-9 h-9 rounded-full bg-emerald-700 text-white flex items-center justify-center font-bold text-sm">M</div>
+            <div>
+              <div class="text-sm font-bold" data-i18n="test1Name">Murugesan K.</div>
+              <div class="text-xs gs-text-muted" data-i18n="test1Role">Farmer · Pollachi, Coimbatore</div>
+            </div>
+          </div>
+        </div>
+        <!-- Testimonial 2 -->
+        <div class="gs-card rounded-2xl p-5 flex flex-col justify-between">
+          <p class="text-sm gs-text-sec leading-relaxed italic" data-i18n="test2Quote">
+            "In Sulur, dry borewells cost farmers heavily. Having a quick map that flags over-exploited zones and depth ranges in feet and metres helps us set realistic expectations with clients."
+          </p>
+          <div class="flex items-center gap-3 mt-4 pt-3 border-t gs-border">
+            <div class="w-9 h-9 rounded-full bg-blue-700 text-white flex items-center justify-center font-bold text-sm">S</div>
+            <div>
+              <div class="text-sm font-bold" data-i18n="test2Name">Selvamani R.</div>
+              <div class="text-xs gs-text-muted" data-i18n="test2Role">Borewell Contractor · Sulur</div>
+            </div>
+          </div>
+        </div>
+        <!-- Testimonial 3 -->
+        <div class="gs-card rounded-2xl p-5 flex flex-col justify-between">
+          <p class="text-sm gs-text-sec leading-relaxed italic" data-i18n="test3Quote">
+            "For our coconut grove near Erode, comparing local well history alongside rainfall data gave us clarity before deciding where to schedule our field resistivity check."
+          </p>
+          <div class="flex items-center gap-3 mt-4 pt-3 border-t gs-border">
+            <div class="w-9 h-9 rounded-full bg-amber-700 text-white flex items-center justify-center font-bold text-sm">K</div>
+            <div>
+              <div class="text-sm font-bold" data-i18n="test3Name">Kavitha V.</div>
+              <div class="text-xs gs-text-muted" data-i18n="test3Role">Coconut Farm Owner · Erode</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Scroll-Down Section: Explore Tamil Nadu Groundwater Map -->
+    <div id="tn-map-explorer" class="gs-card rounded-2xl p-5 sm:p-6 scroll-mt-28">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+        <div>
+          <h3 class="text-lg sm:text-xl font-extrabold flex items-center gap-2">
+            <svg class="w-5 h-5 text-[#1A5D1A] dark:text-emerald-400" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M9 20l-5.447-2.724A1 1 0 013 16.382V5.618a1 1 0 011.447-.894L9 7m0 13l6-3m-6 3V7m6 10l5.447 2.724A1 1 0 0021 18.382V7.618a1 1 0 00-.553-.894L15 4m0 13V4m0 0L9 7" />
+            </svg>
+            <span data-i18n="exploreTnTitle">Explore Tamil Nadu Groundwater Map</span>
+          </h3>
+          <p class="text-xs sm:text-sm gs-text-sec mt-0.5" data-i18n="exploreTnSub">
+            Search any Tamil Nadu town/district below or click directly on the map to drop your location pin.
+          </p>
+        </div>
+        <!-- Street / Satellite Map Toggle -->
+        <div class="inline-flex items-center p-0.5 rounded-xl gs-subtle self-start sm:self-auto shrink-0">
+          <button type="button" onclick="setMapStyle('street')" class="map-style-street px-3 py-1.5 rounded-lg text-xs font-bold transition-all" data-i18n="mapStreet">Street</button>
+          <button type="button" onclick="setMapStyle('satellite')" class="map-style-sat px-3 py-1.5 rounded-lg text-xs font-bold transition-all" data-i18n="mapSatellite">Satellite</button>
+        </div>
+      </div>
+
+      <!-- Search Box with Autocomplete -->
+      <div class="relative mb-3.5">
+        <form onsubmit="handleLocationSearch(event)" class="flex gap-2">
+          <div class="relative flex-1">
+            <svg class="w-4 h-4 gs-text-muted absolute left-3.5 top-1/2 -translate-y-1/2" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35m0 0A7.5 7.5 0 1010.5 18a7.5 7.5 0 006.15-3.35z" />
+            </svg>
+            <input
+              id="tn-search-input"
+              type="text"
+              autocomplete="off"
+              oninput="handleAutocomplete(this.value)"
+              data-i18n-placeholder="searchTnPlaceholder"
+              placeholder="Search village, town or district (e.g., Pollachi, Sulur, Erode, Madurai)..."
+              class="w-full pl-10 pr-4 py-2.5 rounded-xl text-sm gs-input"
+            />
+          </div>
+          <button type="submit" class="px-5 py-2.5 rounded-xl gs-btn-primary text-sm font-bold shrink-0" data-i18n="searchBtn">
+            Search
+          </button>
+        </form>
+        <!-- Autocomplete Dropdown -->
+        <div id="autocomplete-list" class="hidden absolute left-0 right-0 sm:right-24 mt-1.5 gs-card rounded-xl shadow-lg z-30 max-h-56 overflow-y-auto divide-y gs-border"></div>
+      </div>
+
+      <!-- Quick-Select Tamil Nadu Chips -->
+      <div id="tn-chips" class="flex flex-wrap gap-2 mb-4"></div>
+
+      <!-- Interactive Tamil Nadu Leaflet Map -->
+      <div class="rounded-xl overflow-hidden border gs-border mb-4">
+        <div id="map-stage2" class="leaflet-map-box"></div>
+      </div>
+
+      <!-- Selected Pin Summary + Proceed CTA -->
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-4 rounded-xl gs-subtle">
+        <div>
+          <div class="text-[11px] font-bold uppercase tracking-wider gs-text-muted" data-i18n="selectedPinLabel">
+            Selected Location Pin
+          </div>
+          <div id="stage2-selected-name" class="text-base sm:text-lg font-extrabold mt-0.5">Pollachi, Coimbatore</div>
+          <div id="stage2-selected-coords" class="text-xs font-mono gs-text-sec mt-0.5">10.6609° N, 77.0048° E</div>
+        </div>
+        <button type="button" onclick="goToStage(3)" class="px-6 py-3 rounded-xl gs-btn-primary text-sm font-bold inline-flex items-center justify-center gap-2 shadow-sm shrink-0">
+          <span data-i18n="btnToStage3">Proceed to Location &amp; Map Details</span>
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M13 7l5 5m0 0l-5 5m5-5H6" />
+          </svg>
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <!-- =======================================================================
+       STAGE 3: LOCATION & MAP (GEOLOGICAL DATA COLLECTION)
+       ======================================================================= -->
+  <section id="stage-3" class="stage-view max-w-7xl w-full mx-auto px-4 sm:px-6 py-6 space-y-6">
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div>
+        <span class="text-xs font-bold uppercase tracking-wider text-[#1A5D1A] dark:text-emerald-400" data-i18n="stage3Eyebrow">
+          Stage 3 · Location &amp; Geological Data Collection
+        </span>
+        <h2 id="stage3-title" class="text-2xl font-extrabold mt-0.5">Pollachi, Coimbatore</h2>
+      </div>
+      <button type="button" onclick="goToStage(2)" class="px-4 py-2 rounded-xl gs-subtle text-xs font-bold self-start sm:self-auto" data-i18n="changePinBtn">
+        ← Change Location Pin
+      </button>
+    </div>
+
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+      <!-- Left: Zoomed Map + GIS Layer Toggles -->
+      <div class="lg:col-span-7 space-y-4">
+        <div class="gs-card rounded-2xl overflow-hidden">
+          <div class="px-4 py-3 border-b gs-border flex items-center justify-between gap-2">
+            <span class="text-xs font-bold uppercase tracking-wider gs-text-muted" data-i18n="mapViewLabel">Map View</span>
+            <div class="inline-flex items-center p-0.5 rounded-xl gs-subtle">
+              <button type="button" onclick="setMapStyle('street')" class="map-style-street px-3 py-1 rounded-lg text-xs font-bold transition-all" data-i18n="mapStreet">Street</button>
+              <button type="button" onclick="setMapStyle('satellite')" class="map-style-sat px-3 py-1 rounded-lg text-xs font-bold transition-all" data-i18n="mapSatellite">Satellite</button>
+            </div>
+          </div>
+          <div id="map-stage3" class="leaflet-map-box"></div>
+
+          <!-- Toggleable GIS Layers -->
+          <div class="p-4 border-t gs-border">
+            <div class="text-xs font-bold uppercase tracking-wider gs-text-muted mb-3" data-i18n="gisToggleHeader">
+              Interactive GIS Overlay Layers
+            </div>
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+              <label class="flex items-center justify-between gap-2 p-2.5 rounded-xl gs-subtle cursor-pointer">
+                <span class="text-xs font-semibold flex items-center gap-1.5">
+                  <span class="w-2.5 h-2.5 rounded-full bg-emerald-600 shrink-0"></span>
+                  <span data-i18n="layerAquifer">Aquifer</span>
+                </span>
+                <input type="checkbox" id="s3-layer-aquifer" class="sr-only switch-input" checked onchange="toggleStage3Layer('aquifer')" />
+                <div class="switch-track w-9 h-5 bg-slate-400 rounded-full p-0.5 transition-colors shrink-0">
+                  <div class="switch-thumb w-4 h-4 bg-white rounded-full transition-transform"></div>
+                </div>
+              </label>
+
+              <label class="flex items-center justify-between gap-2 p-2.5 rounded-xl gs-subtle cursor-pointer">
+                <span class="text-xs font-semibold flex items-center gap-1.5">
+                  <span class="w-2.5 h-2.5 rounded-full bg-amber-500 shrink-0"></span>
+                  <span data-i18n="layerTerrain">Terrain</span>
+                </span>
+                <input type="checkbox" id="s3-layer-terrain" class="sr-only switch-input" checked onchange="toggleStage3Layer('terrain')" />
+                <div class="switch-track w-9 h-5 bg-slate-400 rounded-full p-0.5 transition-colors shrink-0">
+                  <div class="switch-thumb w-4 h-4 bg-white rounded-full transition-transform"></div>
+                </div>
+              </label>
+
+              <label class="flex items-center justify-between gap-2 p-2.5 rounded-xl gs-subtle cursor-pointer">
+                <span class="text-xs font-semibold flex items-center gap-1.5">
+                  <span class="w-2.5 h-2.5 rounded-full bg-blue-600 shrink-0"></span>
+                  <span data-i18n="layerRainfall">Rainfall</span>
+                </span>
+                <input type="checkbox" id="s3-layer-rainfall" class="sr-only switch-input" onchange="toggleStage3Layer('rainfall')" />
+                <div class="switch-track w-9 h-5 bg-slate-400 rounded-full p-0.5 transition-colors shrink-0">
+                  <div class="switch-thumb w-4 h-4 bg-white rounded-full transition-transform"></div>
+                </div>
+              </label>
+
+              <label class="flex items-center justify-between gap-2 p-2.5 rounded-xl gs-subtle cursor-pointer">
+                <span class="text-xs font-semibold flex items-center gap-1.5">
+                  <span class="w-2.5 h-2.5 rounded-full bg-purple-600 shrink-0"></span>
+                  <span data-i18n="layerWells">Wells</span>
+                </span>
+                <input type="checkbox" id="s3-layer-wells" class="sr-only switch-input" checked onchange="toggleStage3Layer('wells')" />
+                <div class="switch-track w-9 h-5 bg-slate-400 rounded-full p-0.5 transition-colors shrink-0">
+                  <div class="switch-thumb w-4 h-4 bg-white rounded-full transition-transform"></div>
+                </div>
+              </label>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Right: Location Details + Geological Scan Progress -->
+      <div class="lg:col-span-5 space-y-4">
+        <!-- Location Details Card -->
+        <div class="gs-card rounded-2xl p-5">
+          <h3 class="text-sm font-extrabold uppercase tracking-wider text-[#1A5D1A] dark:text-emerald-400 mb-3.5" data-i18n="locDetailsTitle">
+            Location Geological Profile
+          </h3>
+          <div class="space-y-3 text-sm">
+            <div class="flex justify-between gap-3 pb-2 border-b gs-border">
+              <span class="gs-text-muted" data-i18n="lblDistrict">Place / District</span>
+              <span id="s3-district" class="font-bold text-right"></span>
+            </div>
+            <div class="flex justify-between gap-3 pb-2 border-b gs-border">
+              <span class="gs-text-muted" data-i18n="lblCoords">Coordinates</span>
+              <span id="s3-coords" class="font-mono font-semibold text-xs"></span>
+            </div>
+            <div class="flex justify-between gap-3 pb-2 border-b gs-border">
+              <span class="gs-text-muted" data-i18n="lblFormation">Soil / Rock Formation</span>
+              <span id="s3-formation" class="font-semibold text-right"></span>
+            </div>
+            <div class="flex justify-between gap-3 pb-2 border-b gs-border">
+              <span class="gs-text-muted" data-i18n="lblRainfall">Annual Rainfall</span>
+              <span id="s3-rainfall" class="font-semibold text-right"></span>
+            </div>
+            <div class="flex justify-between gap-3 pb-2 border-b gs-border">
+              <span class="gs-text-muted" data-i18n="lblElevation">Terrain Elevation</span>
+              <span id="s3-elevation" class="font-semibold text-right"></span>
+            </div>
+            <div class="flex justify-between items-center gap-3">
+              <span class="gs-text-muted" data-i18n="lblBlockStatus">Groundwater Block Status</span>
+              <span id="s3-block-status" class="px-2.5 py-0.5 rounded-full text-xs font-bold"></span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Geological Data Scan Card -->
+        <div class="gs-card rounded-2xl p-5">
+          <div class="flex items-center justify-between mb-3">
+            <h3 class="text-sm font-extrabold" data-i18n="scanTitle">Collect Nearby Geological Data</h3>
+            <button type="button" onclick="runGeologicalScan()" class="text-xs font-bold text-[#1A5D1A] dark:text-emerald-400 hover:underline" data-i18n="rescanBtn">
+              Re-Scan
+            </button>
+          </div>
+
+          <div class="w-full h-2 rounded-full gs-subtle overflow-hidden mb-3.5">
+            <div id="scan-progress-bar" class="h-full bg-[#2E7D32] transition-all duration-300" style="width: 0%"></div>
+          </div>
+
+          <ul class="space-y-2 text-xs font-medium" id="scan-checklist">
+            <li id="scan-step-1" class="flex items-center gap-2 gs-text-muted">
+              <span class="scan-icon w-4 h-4 rounded-full border gs-border inline-flex items-center justify-center text-[10px]">•</span>
+              <span data-i18n="scanItem1">CGWB Aquifer &amp; Fracture Layer</span>
+            </li>
+            <li id="scan-step-2" class="flex items-center gap-2 gs-text-muted">
+              <span class="scan-icon w-4 h-4 rounded-full border gs-border inline-flex items-center justify-center text-[10px]">•</span>
+              <span data-i18n="scanItem2">ISRO Bhuvan Terrain Elevation &amp; Slope</span>
+            </li>
+            <li id="scan-step-3" class="flex items-center gap-2 gs-text-muted">
+              <span class="scan-icon w-4 h-4 rounded-full border gs-border inline-flex items-center justify-center text-[10px]">•</span>
+              <span data-i18n="scanItem3">IMD District Monsoon Rainfall Records</span>
+            </li>
+            <li id="scan-step-4" class="flex items-center gap-2 gs-text-muted">
+              <span class="scan-icon w-4 h-4 rounded-full border gs-border inline-flex items-center justify-center text-[10px]">•</span>
+              <span data-i18n="scanItem4">Nearby Borewell Logs (Illustrative)</span>
+            </li>
+          </ul>
+
+          <button type="button" id="btn-to-stage4" onclick="goToStage(4)" class="w-full mt-5 py-3 px-5 rounded-xl gs-btn-primary text-sm font-bold inline-flex items-center justify-center gap-2 shadow-sm">
+            <span data-i18n="btnToStage4">View Groundwater Analysis</span>
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M13 7l5 5m0 0l-5 5m5-5H6" />
+            </svg>
+          </button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- =======================================================================
+       STAGE 4: GROUNDWATER ANALYSIS (RESULTS + COLOUR MAP + WELLS + OPERATORS)
+       ======================================================================= -->
+  <section id="stage-4" class="stage-view max-w-7xl w-full mx-auto px-4 sm:px-6 py-6 space-y-6">
+    <!-- Top Header -->
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div>
+        <span class="text-xs font-bold uppercase tracking-wider text-[#1A5D1A] dark:text-emerald-400" data-i18n="stage4Eyebrow">
+          Stage 4 · Groundwater Potential Analysis
+        </span>
+        <h2 id="stage4-title" class="text-2xl font-extrabold mt-0.5">Pollachi, Coimbatore</h2>
+      </div>
+      <div class="flex flex-wrap gap-2">
+        <button type="button" onclick="goToStage(3)" class="px-4 py-2 rounded-xl gs-subtle text-xs font-bold" data-i18n="backToStage3">
+          ← Location Details
+        </button>
+        <button type="button" onclick="goToStage(5)" class="px-5 py-2 rounded-xl gs-btn-primary text-xs sm:text-sm font-bold inline-flex items-center gap-1.5">
+          <span data-i18n="btnToStage5">Generate Detailed Site Report</span> →
+        </button>
+      </div>
+    </div>
+
+    <!-- 1. TOP RESULTS DASHBOARD CARDS (4 Metric Cards) -->
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <!-- Card 1: Groundwater Potential -->
+      <div class="gs-card rounded-2xl p-5">
+        <div class="text-xs font-bold uppercase tracking-wider gs-text-muted" data-i18n="cardPotentialLbl">Groundwater Potential</div>
+        <div class="mt-2.5 flex items-center gap-2">
+          <span id="s4-potential-badge" class="px-3 py-1 rounded-full text-sm font-extrabold">GOOD</span>
+        </div>
+        <p id="s4-potential-note" class="text-xs gs-text-sec mt-2"></p>
+      </div>
+
+      <!-- Card 2: Possibility Score -->
+      <div class="gs-card rounded-2xl p-5">
+        <div class="text-xs font-bold uppercase tracking-wider gs-text-muted" data-i18n="cardPossibilityLbl">Possibility Score</div>
+        <div id="s4-possibility-val" class="text-2xl font-extrabold mt-1.5">78%</div>
+        <div class="w-full h-2.5 rounded-full gs-subtle overflow-hidden mt-2.5">
+          <div id="s4-possibility-bar" class="h-full rounded-full transition-all duration-500" style="width: 78%"></div>
+        </div>
+      </div>
+
+      <!-- Card 3: Estimated Depth Range (FEET & METRES) -->
+      <div class="gs-card rounded-2xl p-5">
+        <div class="text-xs font-bold uppercase tracking-wider gs-text-muted" data-i18n="cardDepthLbl">Estimated Depth Range</div>
+        <div id="s4-depth-ft" class="text-xl font-extrabold mt-1.5 text-[#1A5D1A] dark:text-emerald-400">140 – 230 ft</div>
+        <div id="s4-depth-m" class="text-sm font-bold gs-text-sec mt-0.5">(43 – 70 m)</div>
+      </div>
+
+      <!-- Card 4: Confidence / Evidence Quality & Risk -->
+      <div class="gs-card rounded-2xl p-5">
+        <div class="text-xs font-bold uppercase tracking-wider gs-text-muted" data-i18n="cardConfidenceLbl">Evidence Quality &amp; Risk</div>
+        <div id="s4-evidence-val" class="text-base font-extrabold mt-1.5">Good Data</div>
+        <div class="mt-1.5 text-xs font-semibold" id="s4-risk-val">Risk: Low–Moderate</div>
+      </div>
+    </div>
+
+    <!-- 2. BELOW RESULTS: COLOUR-CODED HIGHLIGHTED MAP (GREEN / YELLOW / RED ZONES) -->
+    <div class="gs-card rounded-2xl overflow-hidden">
+      <div class="p-4 sm:p-5 border-b gs-border flex flex-col md:flex-row md:items-center justify-between gap-3">
+        <div>
+          <h3 class="text-base sm:text-lg font-extrabold" data-i18n="zoneMapTitle">
+            Colour-Coded Micro-Zone Highlight on Selected Location
+          </h3>
+          <p class="text-xs gs-text-sec mt-0.5" data-i18n="zoneMapSub">
+            Click any highlighted Green, Yellow, or Red zone on the map to inspect local depth ranges in feet &amp; metres.
+          </p>
+        </div>
+        <div class="inline-flex items-center p-0.5 rounded-xl gs-subtle self-start md:self-auto shrink-0">
+          <button type="button" onclick="setMapStyle('street')" class="map-style-street px-3 py-1.5 rounded-lg text-xs font-bold transition-all" data-i18n="mapStreet">Street</button>
+          <button type="button" onclick="setMapStyle('satellite')" class="map-style-sat px-3 py-1.5 rounded-lg text-xs font-bold transition-all" data-i18n="mapSatellite">Satellite</button>
+        </div>
+      </div>
+
+      <div id="map-stage4" class="leaflet-map-box"></div>
+
+      <!-- Clear Colour Legend with Depth Ranges in Feet & Metres -->
+      <div class="p-4 sm:p-5 border-t gs-border grid grid-cols-1 md:grid-cols-3 gap-3">
+        <div class="p-3 rounded-xl bg-emerald-50 border border-emerald-200 dark:bg-emerald-950/50 dark:border-emerald-800">
+          <div class="flex items-center gap-2 text-xs font-extrabold text-emerald-800 dark:text-emerald-300">
+            <span class="w-3.5 h-3.5 rounded-full bg-emerald-600 shrink-0"></span>
+            <span data-i18n="legendGreenTitle">GREEN: Good Possibility</span>
+          </div>
+          <div id="legend-green-range" class="text-xs font-semibold text-emerald-900 dark:text-emerald-200 mt-1"></div>
+        </div>
+
+        <div class="p-3 rounded-xl bg-amber-50 border border-amber-200 dark:bg-amber-950/50 dark:border-amber-800">
+          <div class="flex items-center gap-2 text-xs font-extrabold text-amber-800 dark:text-amber-300">
+            <span class="w-3.5 h-3.5 rounded-full bg-amber-500 shrink-0"></span>
+            <span data-i18n="legendYellowTitle">YELLOW: Moderate Possibility</span>
+          </div>
+          <div id="legend-yellow-range" class="text-xs font-semibold text-amber-900 dark:text-amber-200 mt-1"></div>
+        </div>
+
+        <div class="p-3 rounded-xl bg-red-50 border border-red-200 dark:bg-red-950/50 dark:border-red-800">
+          <div class="flex items-center gap-2 text-xs font-extrabold text-red-800 dark:text-red-300">
+            <span class="w-3.5 h-3.5 rounded-full bg-red-600 shrink-0"></span>
+            <span data-i18n="legendRedTitle">RED: Extreme / Low-to-No Water Risk</span>
+          </div>
+          <div id="legend-red-range" class="text-xs font-semibold text-red-900 dark:text-red-200 mt-1"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 3. NEARBY BOREWELL HISTORY TABLE -->
+    <div class="gs-card rounded-2xl overflow-hidden">
+      <div class="p-4 sm:p-5 border-b gs-border flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h3 class="text-base sm:text-lg font-extrabold" data-i18n="wellHistoryTitle">
+            Nearby Borewell History (Success &amp; Failure Records)
+          </h3>
+          <p class="text-xs gs-text-sec mt-0.5" data-i18n="wellHistorySub">
+            Location-matched sample borewell logs showing depth (feet &amp; metres), yield, and outcome.
+          </p>
+        </div>
+        <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-purple-100 text-purple-900 dark:bg-purple-950 dark:text-purple-300" data-i18n="illustrativeBadge">
+          Sample / Illustrative Data
+        </span>
+      </div>
+      <div class="overflow-x-auto">
+        <table class="w-full text-left border-collapse gs-table text-sm">
+          <thead>
+            <tr class="gs-subtle text-xs uppercase tracking-wider gs-text-muted border-b gs-border">
+              <th class="py-3 px-4 font-bold" data-i18n="colWellId">Borewell ID &amp; Distance</th>
+              <th class="py-3 px-4 font-bold" data-i18n="colDepth">Depth (ft / m)</th>
+              <th class="py-3 px-4 font-bold" data-i18n="colYear">Year</th>
+              <th class="py-3 px-4 font-bold" data-i18n="colYield">Yield (LPM / In)</th>
+              <th class="py-3 px-4 font-bold" data-i18n="colOutcome">Outcome</th>
+            </tr>
+          </thead>
+          <tbody id="s4-wells-tbody" class="divide-y gs-border"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- 4. SUGGESTED NEARBY BOREWELL OPERATORS -->
+    <div>
+      <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+        <div>
+          <h3 class="text-base sm:text-lg font-extrabold" data-i18n="operatorsTitle">
+            Suggested Nearby Borewell Operators
+          </h3>
+          <p class="text-xs gs-text-sec" data-i18n="operatorsSub">
+            Local drilling contractors matched to your selected Tamil Nadu district (sample demo contacts).
+          </p>
+        </div>
+        <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-100 text-amber-900 dark:bg-amber-950 dark:text-amber-300" data-i18n="sampleDemoTag">
+          Sample Demo Data
+        </span>
+      </div>
+      <div id="s4-operators-grid" class="grid grid-cols-1 md:grid-cols-3 gap-4"></div>
+    </div>
+
+    <!-- Bottom CTA to Stage 5 -->
+    <div class="flex justify-end pt-2">
+      <button type="button" onclick="goToStage(5)" class="w-full sm:w-auto px-7 py-3.5 rounded-xl gs-btn-primary text-sm font-bold inline-flex items-center justify-center gap-2 shadow-md">
+        <span data-i18n="btnToStage5">Generate Detailed Site Report</span>
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M13 7l5 5m0 0l-5 5m5-5H6" />
+        </svg>
+      </button>
+    </div>
+  </section>
+
+  <!-- =======================================================================
+       STAGE 5: COMPREHENSIVE PRINTABLE SITE REPORT
+       ======================================================================= -->
+  <section id="stage-5" class="stage-view max-w-5xl w-full mx-auto px-4 sm:px-6 py-6 space-y-5">
+    <!-- Top Action Bar (Hidden in Print) -->
+    <div class="flex flex-wrap items-center justify-between gap-3 no-print">
+      <button type="button" onclick="goToStage(4)" class="px-4 py-2 rounded-xl gs-subtle text-xs font-bold" data-i18n="backToStage4">
+        ← Back to Analysis
+      </button>
+      <div class="flex flex-wrap gap-2">
+        <button type="button" onclick="window.print()" class="px-4 py-2.5 rounded-xl gs-btn-primary text-xs sm:text-sm font-bold inline-flex items-center gap-2">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z" />
+          </svg>
+          <span data-i18n="printPdfBtn">Print / Save as PDF</span>
+        </button>
+        <button type="button" onclick="downloadReportTxt()" class="px-4 py-2.5 rounded-xl gs-subtle text-xs sm:text-sm font-bold inline-flex items-center gap-2">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+          </svg>
+          <span data-i18n="downloadTxtBtn">Download Report (.txt)</span>
+        </button>
+        <button type="button" onclick="goToStage(2)" class="px-4 py-2.5 rounded-xl gs-subtle text-xs sm:text-sm font-bold" data-i18n="newSearchBtn">
+          New Location Search
+        </button>
+      </div>
+    </div>
+
+    <!-- Formal Site Report Document -->
+    <div class="gs-card rounded-2xl overflow-hidden">
+      <!-- Report Header -->
+      <div class="bg-[#1A5D1A] text-white p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div class="flex items-center gap-3.5">
+          <div class="w-12 h-12 rounded-xl bg-white/15 flex items-center justify-center shrink-0">
+            <svg class="w-7 h-7 text-white" viewBox="0 0 32 32" fill="none">
+              <path d="M16 3C16 3 7 12.2 7 18.5C7 23.47 11.03 27.5 16 27.5C20.97 27.5 25 23.47 25 18.5C25 12.2 16 3 16 3Z" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" />
+              <path d="M10.5 21.5L14 17.5L17 20.5L21.5 15.5" stroke="#86efac" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" />
+              <circle cx="16" cy="12" r="2" fill="#ffffff" />
+            </svg>
+          </div>
+          <div>
+            <div class="text-[11px] font-bold uppercase tracking-widest text-emerald-200" data-i18n="reportDocSubtitle">
+              GEOSENSE GROUNDWATER SITE REPORT
+            </div>
+            <h2 id="s5-location" class="text-xl sm:text-2xl font-extrabold mt-0.5">Pollachi, Coimbatore</h2>
+            <div id="s5-coords" class="text-xs font-mono text-emerald-100 mt-0.5">10.6609° N, 77.0048° E</div>
+          </div>
+        </div>
+        <div class="text-xs sm:text-right space-y-1 text-emerald-100">
+          <div><span class="opacity-80" data-i18n="reportIdLbl">Report ID:</span> <strong id="s5-report-id" class="font-mono text-white">GS-TN-2026-001</strong></div>
+          <div><span class="opacity-80" data-i18n="reportDateLbl">Generated:</span> <strong id="s5-date" class="text-white"></strong></div>
+          <div class="inline-block px-2 py-0.5 rounded bg-white/15 text-[11px] font-semibold">SDG 15 · Life on Land</div>
+        </div>
+      </div>
+
+      <div class="p-6 space-y-6">
+        <!-- Executive Summary -->
+        <div>
+          <h3 class="text-xs font-extrabold uppercase tracking-wider text-[#1A5D1A] dark:text-emerald-400 mb-3" data-i18n="execSummaryTitle">
+            1. Executive Summary
+          </h3>
+          <div class="grid grid-cols-2 sm:grid-cols-5 gap-3">
+            <div class="p-3 rounded-xl gs-subtle">
+              <div class="text-[11px] gs-text-muted font-semibold" data-i18n="cardPotentialLbl">Potential</div>
+              <div id="s5-potential" class="text-sm font-extrabold mt-1"></div>
+            </div>
+            <div class="p-3 rounded-xl gs-subtle">
+              <div class="text-[11px] gs-text-muted font-semibold" data-i18n="cardPossibilityLbl">Possibility</div>
+              <div id="s5-possibility" class="text-sm font-extrabold mt-1"></div>
+            </div>
+            <div class="p-3 rounded-xl gs-subtle col-span-2 sm:col-span-1">
+              <div class="text-[11px] gs-text-muted font-semibold" data-i18n="cardDepthLbl">Depth (ft / m)</div>
+              <div id="s5-depth" class="text-xs font-extrabold mt-1"></div>
+            </div>
+            <div class="p-3 rounded-xl gs-subtle">
+              <div class="text-[11px] gs-text-muted font-semibold" data-i18n="lblEvidenceShort">Evidence</div>
+              <div id="s5-evidence" class="text-xs font-extrabold mt-1"></div>
+            </div>
+            <div class="p-3 rounded-xl gs-subtle">
+              <div class="text-[11px] gs-text-muted font-semibold" data-i18n="lblRiskShort">Risk Level</div>
+              <div id="s5-risk" class="text-xs font-extrabold mt-1"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Embedded Map Preview -->
+        <div>
+          <div class="flex items-center justify-between gap-2 mb-2.5">
+            <h3 class="text-xs font-extrabold uppercase tracking-wider text-[#1A5D1A] dark:text-emerald-400" data-i18n="reportMapTitle">
+              2. Highlighted Site Map Preview (Green / Yellow / Red Zones)
+            </h3>
+            <div class="inline-flex items-center p-0.5 rounded-xl gs-subtle no-print">
+              <button type="button" onclick="setMapStyle('street')" class="map-style-street px-2.5 py-1 rounded-lg text-[11px] font-bold transition-all" data-i18n="mapStreet">Street</button>
+              <button type="button" onclick="setMapStyle('satellite')" class="map-style-sat px-2.5 py-1 rounded-lg text-[11px] font-bold transition-all" data-i18n="mapSatellite">Satellite</button>
+            </div>
+          </div>
+          <div class="rounded-xl overflow-hidden border gs-border">
+            <div id="map-stage5" class="leaflet-map-box"></div>
+          </div>
+        </div>
+
+        <!-- Geological & Data Inputs Breakdown -->
+        <div>
+          <h3 class="text-xs font-extrabold uppercase tracking-wider text-[#1A5D1A] dark:text-emerald-400 mb-2.5" data-i18n="reportGeoTitle">
+            3. Geological &amp; Data Inputs Breakdown
+          </h3>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
+            <div class="p-3.5 rounded-xl gs-subtle">
+              <div class="text-xs gs-text-muted font-semibold" data-i18n="lblFormation">Aquifer / Rock Geology</div>
+              <div id="s5-geology" class="font-bold mt-1"></div>
+            </div>
+            <div class="p-3.5 rounded-xl gs-subtle">
+              <div class="text-xs gs-text-muted font-semibold" data-i18n="lblElevation">Terrain &amp; Elevation</div>
+              <div id="s5-terrain" class="font-bold mt-1"></div>
+            </div>
+            <div class="p-3.5 rounded-xl gs-subtle">
+              <div class="text-xs gs-text-muted font-semibold" data-i18n="lblRainfall">Annual Monsoon Rainfall</div>
+              <div id="s5-rainfall" class="font-bold mt-1"></div>
+            </div>
+            <div class="p-3.5 rounded-xl gs-subtle">
+              <div class="text-xs gs-text-muted font-semibold" data-i18n="lblWellSummary">Nearby Well Summary</div>
+              <div id="s5-well-summary" class="font-bold mt-1"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Borewell History Table & Operators Summary -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+          <div class="lg:col-span-7">
+            <h3 class="text-xs font-extrabold uppercase tracking-wider text-[#1A5D1A] dark:text-emerald-400 mb-2.5" data-i18n="reportWellsTitle">
+              4. Nearby Borewell History (Illustrative)
+            </h3>
+            <div class="overflow-x-auto rounded-xl border gs-border">
+              <table class="w-full text-left border-collapse gs-table text-xs">
+                <thead>
+                  <tr class="gs-subtle uppercase gs-text-muted border-b gs-border">
+                    <th class="py-2.5 px-3 font-bold" data-i18n="colWellId">Well &amp; Dist.</th>
+                    <th class="py-2.5 px-3 font-bold" data-i18n="colDepth">Depth (ft/m)</th>
+                    <th class="py-2.5 px-3 font-bold" data-i18n="colYield">Yield</th>
+                    <th class="py-2.5 px-3 font-bold" data-i18n="colOutcome">Status</th>
+                  </tr>
+                </thead>
+                <tbody id="s5-wells-tbody" class="divide-y gs-border"></tbody>
+              </table>
+            </div>
+          </div>
+          <div class="lg:col-span-5">
+            <h3 class="text-xs font-extrabold uppercase tracking-wider text-[#1A5D1A] dark:text-emerald-400 mb-2.5" data-i18n="reportOpsTitle">
+              5. Suggested Local Operators (Sample)
+            </h3>
+            <div id="s5-operators-list" class="space-y-2.5"></div>
+          </div>
+        </div>
+
+        <!-- Actionable Recommendations & Next Steps -->
+        <div>
+          <h3 class="text-xs font-extrabold uppercase tracking-wider text-[#1A5D1A] dark:text-emerald-400 mb-2.5" data-i18n="reportRecsTitle">
+            6. Actionable Recommendations &amp; Next Steps
+          </h3>
+          <ul id="s5-recommendations" class="space-y-2 text-sm gs-subtle rounded-xl p-4"></ul>
+        </div>
+
+        <!-- Data References -->
+        <div>
+          <div class="text-[11px] font-bold uppercase tracking-wider gs-text-muted mb-2" data-i18n="referencesTitle">
+            Official Data References
+          </div>
+          <div class="flex flex-wrap gap-2 text-xs">
+            <span class="px-3 py-1 rounded-lg gs-subtle font-semibold">CGWB Aquifer Mapping</span>
+            <span class="px-3 py-1 rounded-lg gs-subtle font-semibold">Ground Water Resource Assessment</span>
+            <span class="px-3 py-1 rounded-lg gs-subtle font-semibold">ISRO Bhuvan Ground Water Information System</span>
+          </div>
+        </div>
+
+        <!-- Prominent Transparent Disclaimer -->
+        <div class="rounded-xl bg-amber-50 border border-amber-300 dark:bg-amber-950/40 dark:border-amber-700 p-4">
+          <div class="flex items-start gap-3">
+            <svg class="w-5 h-5 text-amber-700 dark:text-amber-400 shrink-0 mt-0.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z" />
+            </svg>
+            <div>
+              <div class="text-xs font-extrabold uppercase tracking-wide text-amber-900 dark:text-amber-300" data-i18n="disclaimerHeading">
+                Important Notice &amp; Transparent Disclaimer
+              </div>
+              <p class="text-xs text-amber-900/90 dark:text-amber-200/90 mt-1 leading-relaxed" data-i18n="disclaimerBody">
+                Important Notice: GeoSense supports evidence-informed decisions and does NOT guarantee groundwater at one exact point. Satellite/GIS data and illustrative nearby well records must be verified through a local geophysical field survey before drilling.
+              </p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- FOOTER -->
+  <footer class="mt-auto border-t gs-border py-4 px-4 text-center text-xs gs-text-muted no-print">
+    <strong class="text-[#1A5D1A] dark:text-emerald-400">GeoSense</strong> · KIT Coimbatore · Deepthi (CSC), Rijoan (AIML), Raghavan (AIML), Abishek (CSBS) · SDG 15 Prototype
+  </footer>
+
+  <!-- =======================================================================
+       APPLICATION LOGIC (JAVASCRIPT)
+       ======================================================================= -->
+  <script>
+    // =========================================================================
+    // 1. TRANSLATIONS DICTIONARY (ENGLISH & TAMIL)
+    // =========================================================================
+    const i18n = {
+      en: {
+        sdgShort: 'SDG 15 · Life on Land',
+        sdgFullBadge: 'UN SDG 15: Life on Land · Prototype',
+        tagline: 'Before You Drill, Know Your Ground.',
+        landingSub: 'AI & GIS-assisted groundwater site-selection decision support for Tamil Nadu',
+        tabSignIn: 'Sign In / Login',
+        tabCreateAcc: 'Create Account',
+        labelEmail: 'Email Address',
+        labelPassword: 'Password',
+        labelFullName: 'Full Name',
+        labelRole: 'I am a',
+        roleFarmer: 'Farmer',
+        roleContractor: 'Borewell Contractor',
+        roleResearcher: 'Researcher / Hydrogeologist',
+        btnSignIn: 'Sign In to GeoSense',
+        btnCreateAcc: 'Create Account & Continue',
+        orDivider: 'OR',
+        quickDemoBtn: 'Quick Demo Login (Ideathon Judges)',
+        logoutBtn: 'Logout',
+        steps: ['Landing', 'Dashboard', 'Location & Map', 'Analysis', 'Site Report'],
+        stage2Badge: 'Stage 2 · Overview & Location Search',
+        dashTitle: 'Evidence-Informed Groundwater Decision Support for Tamil Nadu',
+        dashDesc: 'GeoSense unifies GIS aquifer maps, rock geology, terrain slope, monsoon rainfall, and nearby borewell records into one clear view. Built for farmers and borewell contractors to compare groundwater potential, depth ranges, and local risks before spending on drilling.',
+        scrollToMapBtn: 'Scroll to Tamil Nadu Map',
+        honestTag: 'Transparent Confidence · Not a Drilling Guarantee',
+        testimonialsHeading: 'How Farmers & Contractors Use GeoSense',
+        demoTestimonialsTag: 'Demo Testimonials',
+        test1Quote: '"Before checking GeoSense, we only relied on informal guesses. Seeing the Pollachi aquifer zone and nearby well depths in Tamil helped our family plan a geophysical survey first."',
+        test1Name: 'Murugesan K.',
+        test1Role: 'Farmer · Pollachi, Coimbatore',
+        test2Quote: '"In Sulur, dry borewells cost farmers heavily. Having a quick map that flags over-exploited zones and depth ranges in feet and metres helps us set realistic expectations with clients."',
+        test2Name: 'Selvamani R.',
+        test2Role: 'Borewell Contractor · Sulur',
+        test3Quote: '"For our coconut grove near Erode, comparing local well history alongside rainfall data gave us clarity before deciding where to schedule our field resistivity check."',
+        test3Name: 'Kavitha V.',
+        test3Role: 'Coconut Farm Owner · Erode',
+        exploreTnTitle: 'Explore Tamil Nadu Groundwater Map',
+        exploreTnSub: 'Search any Tamil Nadu town/district below or click directly on the map to drop your location pin.',
+        searchTnPlaceholder: 'Search village, town or district (e.g., Pollachi, Sulur, Erode, Madurai)...',
+        searchBtn: 'Search',
+        selectedPinLabel: 'Selected Location Pin',
+        btnToStage3: 'Proceed to Location & Map Details',
+        stage3Eyebrow: 'Stage 3 · Location & Geological Data Collection',
+        changePinBtn: '← Change Location Pin',
+        gisToggleHeader: 'Interactive GIS Overlay Layers',
+        layerAquifer: 'Aquifer',
+        layerTerrain: 'Terrain',
+        layerRainfall: 'Rainfall',
+        layerWells: 'Wells',
+        locDetailsTitle: 'Location Geological Profile',
+        lblDistrict: 'Place / District',
+        lblCoords: 'Coordinates',
+        lblFormation: 'Soil / Rock Formation',
+        lblRainfall: 'Annual Rainfall',
+        lblElevation: 'Terrain Elevation',
+        lblBlockStatus: 'Groundwater Block Status',
+        scanTitle: 'Collect Nearby Geological Data',
+        rescanBtn: 'Re-Scan',
+        scanItem1: 'CGWB Aquifer & Fracture Layer',
+        scanItem2: 'ISRO Bhuvan Terrain Elevation & Slope',
+        scanItem3: 'IMD District Monsoon Rainfall Records',
+        scanItem4: 'Nearby Borewell Logs (Illustrative)',
+        btnToStage4: 'View Groundwater Analysis',
+        stage4Eyebrow: 'Stage 4 · Groundwater Potential Analysis',
+        backToStage3: '← Location Details',
+        btnToStage5: 'Generate Detailed Site Report',
+        cardPotentialLbl: 'Groundwater Potential',
+        cardPossibilityLbl: 'Possibility Score',
+        cardDepthLbl: 'Estimated Depth Range',
+        cardConfidenceLbl: 'Evidence Quality & Risk',
+        zoneMapTitle: 'Colour-Coded Micro-Zone Highlight on Selected Location',
+        zoneMapSub: 'Click any highlighted Green, Yellow, or Red zone on the map to inspect local depth ranges in feet & metres.',
+        legendGreenTitle: 'GREEN: Good Possibility',
+        legendYellowTitle: 'YELLOW: Moderate Possibility',
+        legendRedTitle: 'RED: Extreme / Low-to-No Water Risk',
+        wellHistoryTitle: 'Nearby Borewell History (Success & Failure Records)',
+        wellHistorySub: 'Location-matched sample borewell logs showing depth (feet & metres), yield, and outcome.',
+        illustrativeBadge: 'Sample / Illustrative Data',
+        colWellId: 'Borewell ID & Distance',
+        colDepth: 'Depth (ft / m)',
+        colYear: 'Year',
+        colYield: 'Yield (LPM / In)',
+        colOutcome: 'Outcome',
+        operatorsTitle: 'Suggested Nearby Borewell Operators',
+        operatorsSub: 'Local drilling contractors matched to your selected Tamil Nadu district (sample demo contacts).',
+        sampleDemoTag: 'Sample Demo Data',
+        opRigLabel: 'Rig Type:',
+        opExpLabel: 'Experience:',
+        opPhoneLabel: 'Sample Phone:',
+        viewContactBtn: 'View Contact / Request Quote',
+        quoteYourName: 'Your Name / Farm Name',
+        quoteYourPhone: 'Contact Number',
+        quoteSubmitBtn: 'Request Sample Quote',
+        cancelBtn: 'Close',
+        backToStage4: '← Back to Analysis',
+        printPdfBtn: 'Print / Save as PDF',
+        downloadTxtBtn: 'Download Report (.txt)',
+        newSearchBtn: 'New Location Search',
+        reportDocSubtitle: 'GEOSENSE GROUNDWATER SITE REPORT',
+        reportIdLbl: 'Report ID:',
+        reportDateLbl: 'Generated:',
+        execSummaryTitle: '1. Executive Summary',
+        lblEvidenceShort: 'Evidence',
+        lblRiskShort: 'Risk Level',
+        reportMapTitle: '2. Highlighted Site Map Preview (Green / Yellow / Red Zones)',
+        reportGeoTitle: '3. Geological & Data Inputs Breakdown',
+        lblWellSummary: 'Nearby Well Summary',
+        reportWellsTitle: '4. Nearby Borewell History (Illustrative)',
+        reportOpsTitle: '5. Suggested Local Operators (Sample)',
+        reportRecsTitle: '6. Actionable Recommendations & Next Steps',
+        referencesTitle: 'Official Data References',
+        disclaimerHeading: 'Important Notice & Transparent Disclaimer',
+        disclaimerBody: 'Important Notice: GeoSense supports evidence-informed decisions and does NOT guarantee groundwater at one exact point. Satellite/GIS data and illustrative nearby well records must be verified through a local geophysical field survey before drilling.',
+        statusSuccess: 'Successful',
+        statusFailed: 'Failed / Dry',
+        potLabels: { GOOD: 'GOOD', MODERATE: 'MODERATE', LOW: 'LOW / EXTREME RISK' },
+        toastLogin: 'Welcome to GeoSense!',
+        toastQuote: 'Sample quote request recorded (Demo Mode)',
+        toastDownload: 'Report summary downloaded (.txt)',
+        toastNotFound: 'Town not in preset list — click anywhere on the Tamil Nadu map!',
+        mapStreet: 'Street',
+        mapSatellite: 'Satellite',
+        mapViewLabel: 'Map View',
+      },
+      ta: {
+        sdgShort: 'SDG 15 · நிலத்தில் வாழ்க்கை',
+        sdgFullBadge: 'UN SDG 15: நிலத்தில் வாழ்க்கை · முன்மாதிரி',
+        tagline: 'ஆழ்துளை கிணறு தோண்டும் முன் உங்கள் நிலத்தை அறியுங்கள்.',
+        landingSub: 'தமிழ்நாட்டிற்கான AI & GIS நிலத்தடி நீர் இடத்தேர்வு முடிவு உதவி தளம்',
+        tabSignIn: 'உள்நுழைக',
+        tabCreateAcc: 'கணக்கு உருவாக்கு',
+        labelEmail: 'மின்னஞ்சல் முகவரி',
+        labelPassword: 'கடவுச்சொல்',
+        labelFullName: 'முழு பெயர்',
+        labelRole: 'நான் ஒரு',
+        roleFarmer: 'விவசாயி',
+        roleContractor: 'ஆழ்துளை கிணறு ஒப்பந்ததாரர்',
+        roleResearcher: 'ஆராய்ச்சியாளர் / புவியியலாளர்',
+        btnSignIn: 'ஜியோசென்ஸில் உள்நுழைக',
+        btnCreateAcc: 'கணக்கு உருவாக்கி தொடரவும்',
+        orDivider: 'அல்லது',
+        quickDemoBtn: 'விரைவு டெமோ உள்நுழைவு (நடுவர்களுக்கு)',
+        logoutBtn: 'வெளியேறு',
+        steps: ['முகப்பு', 'டாஷ்போர்டு', 'இடம் & வரைபடம்', 'பகுப்பாய்வு', 'இட அறிக்கை'],
+        stage2Badge: 'நிலை 2 · அறிமுகம் & இடத் தேடல்',
+        dashTitle: 'தமிழ்நாட்டிற்கான ஆதார அடிப்படையிலான நிலத்தடி நீர் முடிவு உதவி',
+        dashDesc: 'ஜியோசென்ஸ் GIS நீர்நில வரைபடங்கள், பாறை அமைப்பு, நிலச்சாய்வு, பருவமழை மற்றும் அருகிலுள்ள கிணறு பதிவுகளை ஒரே இடத்தில் இணைக்கிறது. விவசாயிகள் மற்றும் ஆழ்துளை ஒப்பந்ததாரர்கள் தோண்டும் முன் நீர் சாத்தியம் மற்றும் ஆழ வரம்பை அறிய உதவுகிறது.',
+        scrollToMapBtn: 'தமிழ்நாடு வரைபடத்திற்குச் செல்லவும்',
+        honestTag: 'வெளிப்படையான நம்பகத்தன்மை · உத்தரவாதம் அல்ல',
+        testimonialsHeading: 'விவசாயிகள் மற்றும் ஒப்பந்ததாரர்களின் கருத்துகள்',
+        demoTestimonialsTag: 'மாதிரி கருத்துகள்',
+        test1Quote: '"ஜியோசென்ஸைப் பார்ப்பதற்கு முன் யூகத்தை மட்டுமே நம்பினோம். பொள்ளாச்சி நீர்நிலம் மற்றும் அருகிலுள்ள கிணறு ஆழங்களைத் தமிழில் பார்த்தது கள ஆய்வுக்கு உதவியது."',
+        test1Name: 'முருகேசன் க.',
+        test1Role: 'விவசாயி · பொள்ளாச்சி, கோயம்புத்தூர்',
+        test2Quote: '"சூலூரில் வறண்ட கிணறுகள் விவசாயிகளுக்குப் பெரும் இழப்பு. அதிக நீர் எடுப்பு மண்டலங்களையும் அடி/மீட்டர் ஆழத்தையும் காட்டும் வரைபடம் தெளிவான முடிவெடுக்க உதவுகிறது."',
+        test2Name: 'செல்வமணி ரா.',
+        test2Role: 'ஆழ்துளை ஒப்பந்ததாரர் · சூலூர்',
+        test3Quote: '"ஈரோடு அருகே உள்ள எங்கள் தென்னந்தோப்பிற்கு மழையளவு மற்றும் அருகிலுள்ள கிணறு வரலாற்றை ஒப்பிட்டுப் பார்த்தது மிகப் பயனுள்ளதாக இருந்தது."',
+        test3Name: 'கவிதா வெ.',
+        test3Role: 'தென்னந்தோப்பு உரிமையாளர் · ஈரோடு',
+        exploreTnTitle: 'தமிழ்நாடு நிலத்தடி நீர் வரைபடத்தை ஆராயுங்கள்',
+        exploreTnSub: 'கீழே தமிழ்நாடு ஊர்/மாவட்டத்தைத் தேடுங்கள் அல்லது வரைபடத்தில் நேரடியாக கிளிக் செய்து பின் வைக்கவும்.',
+        searchTnPlaceholder: 'ஊர் அல்லது மாவட்டத்தைத் தேடுங்கள் (எ.கா., பொள்ளாச்சி, சூலூர், ஈரோடு, மதுரை)...',
+        searchBtn: 'தேடு',
+        selectedPinLabel: 'தேர்ந்தெடுக்கப்பட்ட இடப் பின்',
+        btnToStage3: 'இடம் & வரைபட விவரங்களுக்குச் செல்லவும்',
+        stage3Eyebrow: 'நிலை 3 · இடம் & புவியியல் தரவு சேகரிப்பு',
+        changePinBtn: '← இடத்தை மாற்றுக',
+        gisToggleHeader: 'GIS வரைபட அடுக்குகள்',
+        layerAquifer: 'நீர்நிலம்',
+        layerTerrain: 'நிலச்சாய்வு',
+        layerRainfall: 'மழையளவு',
+        layerWells: 'கிணறுகள்',
+        locDetailsTitle: 'இடத்தின் புவியியல் சுயவிவரம்',
+        lblDistrict: 'இடம் / மாவட்டம்',
+        lblCoords: 'ஆயத்தொலைவுகள்',
+        lblFormation: 'மண் / பாறை அமைப்பு',
+        lblRainfall: 'ஆண்டு மழையளவு',
+        lblElevation: 'நில உயரம்',
+        lblBlockStatus: 'நிலத்தடி நீர் வட்டார நிலை',
+        scanTitle: 'அருகிலுள்ள புவியியல் தரவு சேகரிப்பு',
+        rescanBtn: 'மீண்டும் ஸ்கேன்',
+        scanItem1: 'CGWB நீர்நிலம் & பாறை பிளவு அடுக்கு',
+        scanItem2: 'ISRO புவன் நில உயரம் & சாய்வு',
+        scanItem3: 'IMD மாவட்ட பருவமழை பதிவுகள்',
+        scanItem4: 'அருகிலுள்ள ஆழ்துளை பதிவுகள் (மாதிரி)',
+        btnToStage4: 'நிலத்தடி நீர் பகுப்பாய்வைக் காண்க',
+        stage4Eyebrow: 'நிலை 4 · நிலத்தடி நீர் சாத்தியப் பகுப்பாய்வு',
+        backToStage3: '← இட விவரங்கள்',
+        btnToStage5: 'விரிவான இட அறிக்கையை உருவாக்கு',
+        cardPotentialLbl: 'நிலத்தடி நீர் சாத்தியம்',
+        cardPossibilityLbl: 'சாத்தியக்கூறு மதிப்பெண்',
+        cardDepthLbl: 'மதிப்பிடப்பட்ட ஆழ வரம்பு',
+        cardConfidenceLbl: 'ஆதாரத் தரம் & அபாயம்',
+        zoneMapTitle: 'தேர்ந்தெடுக்கப்பட்ட இடத்தில் வண்ண மண்டலக் குறிப்பீடு',
+        zoneMapSub: 'அடி & மீட்டர் ஆழ வரம்புகளை அறிய வரைபடத்தில் உள்ள பச்சை, மஞ்சள் அல்லது சிவப்பு மண்டலத்தைக் கிளிக் செய்க.',
+        legendGreenTitle: 'பச்சை: நல்ல நீர் சாத்தியம்',
+        legendYellowTitle: 'மஞ்சள்: மிதமான சாத்தியம்',
+        legendRedTitle: 'சிவப்பு: தீவிர / நீர் இல்லாத அபாயம்',
+        wellHistoryTitle: 'அருகிலுள்ள ஆழ்துளை கிணறு வரலாறு (வெற்றி / தோல்வி)',
+        wellHistorySub: 'அடி மற்றும் மீட்டர் ஆழம், நீர் அளவு மற்றும் முடிவுடன் கூடிய மாதிரி பதிவுகள்.',
+        illustrativeBadge: 'மாதிரி / விளக்கத் தரவு',
+        colWellId: 'கிணறு எண் & தூரம்',
+        colDepth: 'ஆழம் (அடி / மீ)',
+        colYear: 'ஆண்டு',
+        colYield: 'நீர் வரத்து (LPM)',
+        colOutcome: 'முடிவு',
+        operatorsTitle: 'பரிந்துரைக்கப்பட்ட அருகிலுள்ள ஆழ்துளை ஒப்பந்ததாரர்கள்',
+        operatorsSub: 'உங்கள் மாவட்டத்திற்கு ஏற்ப பொருந்தும் மாதிரி ஒப்பந்ததாரர்கள்.',
+        sampleDemoTag: 'மாதிரி டெமோ தரவு',
+        opRigLabel: 'இயந்திர வகை:',
+        opExpLabel: 'அனுபவம்:',
+        opPhoneLabel: 'மாதிரி தொலைபேசி:',
+        viewContactBtn: 'தொடர்பு / விலைப்புள்ளி கேள்',
+        quoteYourName: 'உங்கள் பெயர் / பண்ணை பெயர்',
+        quoteYourPhone: 'தொலைபேசி எண்',
+        quoteSubmitBtn: 'மாதிரி விலைப்புள்ளி கேளுங்கள்',
+        cancelBtn: 'மூடு',
+        backToStage4: '← பகுப்பாய்விற்குத் திரும்பு',
+        printPdfBtn: 'அச்சிடு / PDF சேமி',
+        downloadTxtBtn: 'அறிக்கை பதிவிறக்கு (.txt)',
+        newSearchBtn: 'புதிய இடத் தேடல்',
+        reportDocSubtitle: 'ஜியோசென்ஸ் நிலத்தடி நீர் இட அறிக்கை',
+        reportIdLbl: 'அறிக்கை எண்:',
+        reportDateLbl: 'உருவாக்கப்பட்ட தேதி:',
+        execSummaryTitle: '1. சுருக்கமான முடிவுகள்',
+        lblEvidenceShort: 'ஆதாரம்',
+        lblRiskShort: 'அபாய நிலை',
+        reportMapTitle: '2. வண்ண மண்டல வரைபட முன்னோட்டம் (பச்சை / மஞ்சள் / சிவப்பு)',
+        reportGeoTitle: '3. புவியியல் & தரவு உள்ளீடுகள் விவரம்',
+        lblWellSummary: 'அருகிலுள்ள கிணறு சுருக்கம்',
+        reportWellsTitle: '4. அருகிலுள்ள ஆழ்துளை கிணறு வரலாறு (மாதிரி)',
+        reportOpsTitle: '5. உள்ளூர் ஆழ்துளை ஒப்பந்ததாரர்கள் (மாதிரி)',
+        reportRecsTitle: '6. பரிந்துரைகள் & அடுத்த கட்ட நடவடிக்கைகள்',
+        referencesTitle: 'அதிகாரப்பூர்வ தரவு ஆதாரங்கள்',
+        disclaimerHeading: 'முக்கிய அறிவிப்பு & வெளிப்படையான பொறுப்புத் துறப்பு',
+        disclaimerBody: 'முக்கிய அறிவிப்பு: ஜியோசென்ஸ் ஆதார அடிப்படையிலான முடிவுகளுக்கு உதவுகிறது; ஒரு குறிப்பிட்ட புள்ளியில் நிலத்தடி நீர் இருப்பதற்கு உத்தரவாதம் அளிக்காது. ஆழ்துளை கிணறு தோண்டும் முன் உள்ளூர் புவி இயற்பியல் கள ஆய்வை அவசியம் மேற்கொள்ள வேண்டும்.',
+        statusSuccess: 'வெற்றி',
+        statusFailed: 'தோல்வி / வறண்டது',
+        potLabels: { GOOD: 'நல்ல சாத்தியம்', MODERATE: 'மிதமானது', LOW: 'குறைவு / தீவிர அபாயம்' },
+        toastLogin: 'ஜியோசென்ஸிற்கு வரவேற்கிறோம்!',
+        toastQuote: 'மாதிரி விலைப்புள்ளி கோரிக்கை பதிவு செய்யப்பட்டது (டெமோ)',
+        toastDownload: 'அறிக்கை பதிவிறக்கப்பட்டது (.txt)',
+        toastNotFound: 'பட்டியலில் இல்லை — தமிழ்நாடு வரைபடத்தில் நேரடியாக கிளிக் செய்யவும்!',
+        mapStreet: 'தெரு வரைபடம்',
+        mapSatellite: 'செயற்கைக்கோள்',
+        mapViewLabel: 'வரைபடக் காட்சி',
+      },
+    };
+
+    // =========================================================================
+    // 2. RICH TAMIL NADU DATASET (11 LOCATIONS + DYNAMIC FALLBACK)
+    // =========================================================================
+    const ftToM = (ft) => Math.round(ft * 0.3048);
+
+    const tnLocations = [
+      {
+        id: 'pollachi',
+        nameEn: 'Pollachi',
+        nameTa: 'பொள்ளாச்சி',
+        districtEn: 'Coimbatore',
+        districtTa: 'கோயம்புத்தூர்',
+        lat: 10.6609,
+        lng: 77.0048,
+        potential: 'GOOD',
+        possibility: 81,
+        depthMinFt: 140,
+        depthMaxFt: 240,
+        evidenceEn: 'Good Data',
+        evidenceTa: 'நல்ல தரவு',
+        riskEn: 'Low–Moderate',
+        riskTa: 'குறைவு–மிதமானது',
+        blockStatus: 'Safe',
+        formationEn: 'Deeply Weathered Hornblende-Biotite Gneiss & Valley Alluvium',
+        formationTa: 'ஆழமாக சிதைந்த நைஸ் பாறை & பள்ளத்தாக்கு வண்டல்',
+        rainfallMm: 920,
+        elevationM: 293,
+        slopeEn: 'Gentle Valley Floor (1–3°)',
+        slopeTa: 'சமதளப் பள்ளத்தாக்கு (1–3°)',
+        zones: {
+          green: [120, 220],
+          yellow: [260, 380],
+          red: [520, 680],
+        },
+        wells: [
+          { id: 'PL-104', dist: '0.6 km NE', depthFt: 165, year: 2023, yield: '45 LPM (2.5")', success: true },
+          { id: 'PL-109', dist: '1.1 km W', depthFt: 190, year: 2022, yield: '52 LPM (3.0")', success: true },
+          { id: 'PL-115', dist: '1.4 km SE', depthFt: 230, year: 2021, yield: '30 LPM (1.5")', success: true },
+          { id: 'PL-121', dist: '1.9 km E', depthFt: 480, year: 2020, yield: 'Dry / <3 LPM', success: false },
+          { id: 'PL-128', dist: '2.3 km S', depthFt: 155, year: 2024, yield: '48 LPM (2.5")', success: true },
+        ],
+        operators: [
+          { name: 'Kongu Borewells & Hydro Services', loc: 'Pollachi, Coimbatore', rig: 'Hydraulic 6.5" High-Pressure', exp: '16 yrs', rating: '4.8', phone: '+91 98422 01482' },
+          { name: 'Anamalai Deep Rig Operators', loc: 'Pollachi Main Rd', rig: 'Lorry-Mounted 4.5"–6.5"', exp: '12 yrs', rating: '4.6', phone: '+91 97894 02219' },
+          { name: 'GreenEarth Geophysical & Drilling', loc: 'Coimbatore – Pollachi', rig: 'VES Survey + Hydraulic Rig', exp: '10 yrs', rating: '4.7', phone: '+91 94431 08840' },
+        ],
+      },
+      {
+        id: 'sulur',
+        nameEn: 'Sulur',
+        nameTa: 'சூலூர்',
+        districtEn: 'Coimbatore',
+        districtTa: 'கோயம்புத்தூர்',
+        lat: 11.0247,
+        lng: 77.1250,
+        potential: 'LOW',
+        possibility: 28,
+        depthMinFt: 480,
+        depthMaxFt: 680,
+        evidenceEn: 'Moderate Data',
+        evidenceTa: 'மிதமான தரவு',
+        riskEn: 'High (Water-Stressed)',
+        riskTa: 'அதிகம் (நீர் அழுத்தம்)',
+        blockStatus: 'Over-Exploited',
+        formationEn: 'Massive Charnockite & Tight Crystalline Gneiss',
+        formationTa: 'திடமான சார்னோகைட் & இறுக்கமான படிகப் பாறை',
+        rainfallMm: 560,
+        elevationM: 365,
+        slopeEn: 'Undulating Rain-Shadow Plain (4–7°)',
+        slopeTa: 'மழை மறைவு சமவெளி (4–7°)',
+        zones: {
+          green: [320, 440],
+          yellow: [460, 600],
+          red: [650, 850],
+        },
+        wells: [
+          { id: 'SL-202', dist: '0.5 km E', depthFt: 640, year: 2023, yield: 'Dry / <2 LPM', success: false },
+          { id: 'SL-208', dist: '0.9 km N', depthFt: 590, year: 2022, yield: 'Dry / Seasonal', success: false },
+          { id: 'SL-214', dist: '1.3 km SW', depthFt: 460, year: 2021, yield: '18 LPM (1.0")', success: true },
+          { id: 'SL-219', dist: '1.8 km SE', depthFt: 710, year: 2024, yield: 'Dry', success: false },
+          { id: 'SL-225', dist: '2.1 km W', depthFt: 410, year: 2020, yield: '22 LPM (1.2")', success: true },
+        ],
+        operators: [
+          { name: 'Kovai Shakti Borewells', loc: 'Sulur, Coimbatore', rig: 'Super-Fast Hydraulic 6.5"', exp: '18 yrs', rating: '4.6', phone: '+91 98430 05129' },
+          { name: 'Noyyal Hydro & Rig Works', loc: 'Neelambur – Sulur', rig: 'Lorry-Mounted DTH 6.5"', exp: '11 yrs', rating: '4.5', phone: '+91 99441 07632' },
+          { name: 'Sri Murugan Water Diviners & Rigs', loc: 'Palladam – Sulur Rd', rig: 'VES Resistivity + 6.5" Rig', exp: '14 yrs', rating: '4.7', phone: '+91 96008 03914' },
+        ],
+      },
+      {
+        id: 'annur',
+        nameEn: 'Annur',
+        nameTa: 'அன்னூர்',
+        districtEn: 'Coimbatore',
+        districtTa: 'கோயம்புத்தூர்',
+        lat: 11.2314,
+        lng: 77.1056,
+        potential: 'MODERATE',
+        possibility: 54,
+        depthMinFt: 260,
+        depthMaxFt: 390,
+        evidenceEn: 'Limited Data',
+        evidenceTa: 'குறைவான தரவு',
+        riskEn: 'Moderate',
+        riskTa: 'மிதமானது',
+        blockStatus: 'Semi-Critical',
+        formationEn: 'Fissile Hornblende Gneiss with Quartz Veins',
+        formationTa: 'குவார்ட்ஸ் நரம்புகளுடன் கூடிய நைஸ் பாறை',
+        rainfallMm: 640,
+        elevationM: 338,
+        slopeEn: 'Gentle Pediment (3–5°)',
+        slopeTa: 'மிதமான சரிவு (3–5°)',
+        zones: {
+          green: [210, 310],
+          yellow: [330, 460],
+          red: [560, 720],
+        },
+        wells: [
+          { id: 'AN-301', dist: '0.7 km NW', depthFt: 280, year: 2023, yield: '28 LPM (1.5")', success: true },
+          { id: 'AN-306', dist: '1.2 km E', depthFt: 430, year: 2022, yield: 'Dry / <3 LPM', success: false },
+          { id: 'AN-312', dist: '1.6 km S', depthFt: 310, year: 2021, yield: '32 LPM (1.8")', success: true },
+          { id: 'AN-318', dist: '2.0 km NE', depthFt: 370, year: 2024, yield: '19 LPM (1.0")', success: true },
+        ],
+        operators: [
+          { name: 'Annur Velan Borewells', loc: 'Annur, Coimbatore', rig: 'Lorry-Mounted 6.5" DTH', exp: '15 yrs', rating: '4.6', phone: '+91 98425 04412' },
+          { name: 'Bhavani Basin Drilling Co.', loc: 'Annur – Sathy Rd', rig: 'Hydraulic 4.5"–6.5"', exp: '12 yrs', rating: '4.5', phone: '+91 97876 08190' },
+          { name: 'Kongu Geo-Survey & Borewells', loc: 'Coimbatore North', rig: 'Geophysical + Sensor Rig', exp: '9 yrs', rating: '4.7', phone: '+91 94862 02371' },
+        ],
+      },
+      {
+        id: 'mettupalayam',
+        nameEn: 'Mettupalayam',
+        nameTa: 'மேட்டுப்பாளையம்',
+        districtEn: 'Coimbatore',
+        districtTa: 'கோயம்புத்தூர்',
+        lat: 11.2997,
+        lng: 76.9349,
+        potential: 'GOOD',
+        possibility: 76,
+        depthMinFt: 130,
+        depthMaxFt: 220,
+        evidenceEn: 'Moderate Data',
+        evidenceTa: 'மிதமான தரவு',
+        riskEn: 'Low',
+        riskTa: 'குறைவு',
+        blockStatus: 'Safe',
+        formationEn: 'Bhavani Basin Alluvium & Fractured Foothill Gneiss',
+        formationTa: 'பவானி படுகை வண்டல் & அடிவார பிளவுப் பாறை',
+        rainfallMm: 870,
+        elevationM: 314,
+        slopeEn: 'Foothill Piedmont (2–4°)',
+        slopeTa: 'மலையடிவாரச் சரிவு (2–4°)',
+        zones: {
+          green: [110, 200],
+          yellow: [230, 340],
+          red: [460, 600],
+        },
+        wells: [
+          { id: 'MP-403', dist: '0.5 km S', depthFt: 145, year: 2024, yield: '55 LPM (3.0")', success: true },
+          { id: 'MP-408', dist: '1.0 km E', depthFt: 185, year: 2023, yield: '40 LPM (2.2")', success: true },
+          { id: 'MP-415', dist: '1.7 km W', depthFt: 210, year: 2021, yield: '34 LPM (2.0")', success: true },
+          { id: 'MP-422', dist: '2.2 km NE', depthFt: 420, year: 2020, yield: 'Dry (Hard Ridge)', success: false },
+        ],
+        operators: [
+          { name: 'Nilgiri Foothill Borewells', loc: 'Mettupalayam', rig: 'Hydraulic 6.5" Rig', exp: '17 yrs', rating: '4.8', phone: '+91 98421 09311' },
+          { name: 'Bhavani Riverfront Rigs', loc: 'Karamadai – MTP', rig: 'Lorry-Mounted 4.5"–6.5"', exp: '13 yrs', rating: '4.6', phone: '+91 97901 05528' },
+          { name: 'Kovai Hydro-Tech Drillers', loc: 'Mettupalayam Rd', rig: 'VES Survey + Deep Rig', exp: '11 yrs', rating: '4.7', phone: '+91 94425 06104' },
+        ],
+      },
+      {
+        id: 'coimbatore',
+        nameEn: 'Coimbatore (Central)',
+        nameTa: 'கோயம்புத்தூர்',
+        districtEn: 'Coimbatore',
+        districtTa: 'கோயம்புத்தூர்',
+        lat: 11.0168,
+        lng: 76.9558,
+        potential: 'MODERATE',
+        possibility: 58,
+        depthMinFt: 220,
+        depthMaxFt: 350,
+        evidenceEn: 'Moderate Data',
+        evidenceTa: 'மிதமான தரவு',
+        riskEn: 'Moderate',
+        riskTa: 'மிதமானது',
+        blockStatus: 'Semi-Critical',
+        formationEn: 'Weathered & Fractured Hornblende-Biotite Gneiss',
+        formationTa: 'சிதைந்த மற்றும் பிளவுபட்ட நைஸ் பாறை',
+        rainfallMm: 690,
+        elevationM: 411,
+        slopeEn: 'Gentle Slope (2–4°)',
+        slopeTa: 'மிதமான சாய்வு (2–4°)',
+        zones: {
+          green: [190, 290],
+          yellow: [310, 440],
+          red: [550, 720],
+        },
+        wells: [
+          { id: 'CB-501', dist: '0.6 km W', depthFt: 245, year: 2023, yield: '32 LPM (1.8")', success: true },
+          { id: 'CB-507', dist: '1.1 km N', depthFt: 310, year: 2022, yield: '24 LPM (1.2")', success: true },
+          { id: 'CB-514', dist: '1.5 km E', depthFt: 520, year: 2021, yield: 'Dry / <2 LPM', success: false },
+          { id: 'CB-520', dist: '2.0 km SW', depthFt: 265, year: 2024, yield: '29 LPM (1.5")', success: true },
+        ],
+        operators: [
+          { name: 'Kongu Borewells & Hydro Services', loc: 'Coimbatore', rig: 'Hydraulic 6.5" High-Pressure', exp: '19 yrs', rating: '4.8', phone: '+91 98422 01482' },
+          { name: 'Siruvani Deep Drilling Co.', loc: 'Thondamuthur – CBE', rig: 'Lorry-Mounted 4.5"–6.5"', exp: '14 yrs', rating: '4.6', phone: '+91 97890 03418' },
+          { name: 'Kovai Geo-Resistivity & Rigs', loc: 'Saravanampatti, CBE', rig: 'VES Survey + Hydraulic Rig', exp: '10 yrs', rating: '4.7', phone: '+91 94433 07721' },
+        ],
+      },
+      {
+        id: 'erode',
+        nameEn: 'Erode',
+        nameTa: 'ஈரோடு',
+        districtEn: 'Erode',
+        districtTa: 'ஈரோடு',
+        lat: 11.3410,
+        lng: 77.7172,
+        potential: 'GOOD',
+        possibility: 74,
+        depthMinFt: 160,
+        depthMaxFt: 270,
+        evidenceEn: 'Good Data',
+        evidenceTa: 'நல்ல தரவு',
+        riskEn: 'Low–Moderate',
+        riskTa: 'குறைவு–மிதமானது',
+        blockStatus: 'Safe',
+        formationEn: 'Cauvery Valley Alluvium & Fractured Gneiss',
+        formationTa: 'காவிரி பள்ளத்தாக்கு வண்டல் & பிளவுப் பாறை',
+        rainfallMm: 760,
+        elevationM: 183,
+        slopeEn: 'Low River-Basin Plain (1–3°)',
+        slopeTa: 'ஆற்றுப் படுகை சமவெளி (1–3°)',
+        zones: {
+          green: [140, 240],
+          yellow: [270, 390],
+          red: [500, 650],
+        },
+        wells: [
+          { id: 'ER-602', dist: '0.5 km E', depthFt: 175, year: 2024, yield: '48 LPM (2.5")', success: true },
+          { id: 'ER-609', dist: '1.2 km N', depthFt: 215, year: 2023, yield: '38 LPM (2.0")', success: true },
+          { id: 'ER-615', dist: '1.8 km W', depthFt: 450, year: 2021, yield: 'Dry (Hard Patch)', success: false },
+          { id: 'ER-621', dist: '2.1 km S', depthFt: 190, year: 2022, yield: '42 LPM (2.2")', success: true },
+        ],
+        operators: [
+          { name: 'Cauvery Deep Rig Operators', loc: 'Erode', rig: 'Hydraulic 6.5" Super Rig', exp: '20 yrs', rating: '4.8', phone: '+91 98427 06112' },
+          { name: 'Perundurai Agro Borewells', loc: 'Erode – Perundurai', rig: 'Lorry-Mounted 4.5"–6.5"', exp: '14 yrs', rating: '4.6', phone: '+91 97882 04930' },
+          { name: 'Bhavani Hydro Survey & Rigs', loc: 'Gobichettipalayam – Erode', rig: 'VES Resistivity + DTH Rig', exp: '11 yrs', rating: '4.7', phone: '+91 94430 09124' },
+        ],
+      },
+      {
+        id: 'salem',
+        nameEn: 'Salem',
+        nameTa: 'சேலம்',
+        districtEn: 'Salem',
+        districtTa: 'சேலம்',
+        lat: 11.6643,
+        lng: 78.1460,
+        potential: 'MODERATE',
+        possibility: 52,
+        depthMinFt: 280,
+        depthMaxFt: 420,
+        evidenceEn: 'Moderate Data',
+        evidenceTa: 'மிதமான தரவு',
+        riskEn: 'Moderate–High',
+        riskTa: 'மிதமானது–அதிகம்',
+        blockStatus: 'Semi-Critical',
+        formationEn: 'Charnockite & Fractured Granitic Gneiss',
+        formationTa: 'சார்னோகைட் & கிரானைட் நைஸ் பாறை',
+        rainfallMm: 840,
+        elevationM: 278,
+        slopeEn: 'Hill-Bordered Undulating Terrain (3–6°)',
+        slopeTa: 'மலையோர ஏற்ற இறக்க நிலம் (3–6°)',
+        zones: {
+          green: [220, 320],
+          yellow: [340, 480],
+          red: [600, 780],
+        },
+        wells: [
+          { id: 'SM-701', dist: '0.8 km NW', depthFt: 295, year: 2023, yield: '30 LPM (1.5")', success: true },
+          { id: 'SM-708', dist: '1.3 km S', depthFt: 540, year: 2022, yield: 'Dry / <2 LPM', success: false },
+          { id: 'SM-714', dist: '1.7 km E', depthFt: 340, year: 2024, yield: '25 LPM (1.3")', success: true },
+          { id: 'SM-719', dist: '2.2 km W', depthFt: 490, year: 2020, yield: 'Dry', success: false },
+        ],
+        operators: [
+          { name: 'Yercaud Foothill Borewells', loc: 'Salem', rig: 'Hydraulic 6.5" Hard-Rock', exp: '17 yrs', rating: '4.7', phone: '+91 98428 03391' },
+          { name: 'Salem Steel-City Rigs', loc: 'Attur – Salem Rd', rig: 'Lorry-Mounted DTH 6.5"', exp: '15 yrs', rating: '4.5', phone: '+91 97895 07714' },
+          { name: 'Mettur Hydro Services', loc: 'Omalur, Salem', rig: 'Geophysical + 6.5" Rig', exp: '10 yrs', rating: '4.6', phone: '+91 94432 05810' },
+        ],
+      },
+      {
+        id: 'madurai',
+        nameEn: 'Madurai',
+        nameTa: 'மதுரை',
+        districtEn: 'Madurai',
+        districtTa: 'மதுரை',
+        lat: 9.9252,
+        lng: 78.1198,
+        potential: 'MODERATE',
+        possibility: 56,
+        depthMinFt: 210,
+        depthMaxFt: 330,
+        evidenceEn: 'Moderate Data',
+        evidenceTa: 'மிதமான தரவு',
+        riskEn: 'Moderate',
+        riskTa: 'மிதமானது',
+        blockStatus: 'Semi-Critical',
+        formationEn: 'Vaigai Alluvium over Fractured Hornblende Gneiss',
+        formationTa: 'வைகை வண்டல் & பிளவுபட்ட நைஸ் பாறை',
+        rainfallMm: 810,
+        elevationM: 134,
+        slopeEn: 'Gentle River Plain (1–3°)',
+        slopeTa: 'மிதமான ஆற்றுச் சமவெளி (1–3°)',
+        zones: {
+          green: [180, 270],
+          yellow: [290, 410],
+          red: [520, 680],
+        },
+        wells: [
+          { id: 'MD-802', dist: '0.6 km N', depthFt: 225, year: 2024, yield: '36 LPM (2.0")', success: true },
+          { id: 'MD-809', dist: '1.1 km SE', depthFt: 290, year: 2022, yield: '22 LPM (1.2")', success: true },
+          { id: 'MD-815', dist: '1.6 km W', depthFt: 480, year: 2021, yield: 'Dry / <3 LPM', success: false },
+          { id: 'MD-821', dist: '2.0 km NE', depthFt: 250, year: 2023, yield: '30 LPM (1.5")', success: true },
+        ],
+        operators: [
+          { name: 'Vaigai Borewells & Pumps', loc: 'Madurai', rig: 'Hydraulic 6.5" Rig', exp: '21 yrs', rating: '4.8', phone: '+91 98421 04478' },
+          { name: 'Pandian Deep Drilling Services', loc: 'Melur – Madurai', rig: 'Lorry-Mounted 4.5"–6.5"', exp: '14 yrs', rating: '4.6', phone: '+91 97896 02910' },
+          { name: 'South TN Hydro-Surveyors', loc: 'Thirumangalam, Madurai', rig: 'VES Survey + DTH Rig', exp: '12 yrs', rating: '4.7', phone: '+91 94434 08152' },
+        ],
+      },
+      {
+        id: 'thanjavur',
+        nameEn: 'Thanjavur',
+        nameTa: 'தஞ்சாவூர்',
+        districtEn: 'Thanjavur',
+        districtTa: 'தஞ்சாவூர்',
+        lat: 10.7870,
+        lng: 79.1378,
+        potential: 'GOOD',
+        possibility: 86,
+        depthMinFt: 95,
+        depthMaxFt: 180,
+        evidenceEn: 'Good Data',
+        evidenceTa: 'நல்ல தரவு',
+        riskEn: 'Low',
+        riskTa: 'குறைவு',
+        blockStatus: 'Safe',
+        formationEn: 'Cauvery Deltaic Sedimentary Alluvium & Sand Aquifers',
+        formationTa: 'காவிரி டெல்டா வண்டல் & மணல் நீர்நிலம்',
+        rainfallMm: 1020,
+        elevationM: 59,
+        slopeEn: 'Flat Deltaic Plain (<1.5°)',
+        slopeTa: 'சமதள டெல்டா சமவெளி (<1.5°)',
+        zones: {
+          green: [80, 165],
+          yellow: [190, 290],
+          red: [380, 500],
+        },
+        wells: [
+          { id: 'TJ-901', dist: '0.4 km E', depthFt: 115, year: 2024, yield: '70 LPM (3.5")', success: true },
+          { id: 'TJ-907', dist: '0.9 km N', depthFt: 140, year: 2023, yield: '62 LPM (3.0")', success: true },
+          { id: 'TJ-913', dist: '1.5 km S', depthFt: 165, year: 2022, yield: '54 LPM (2.8")', success: true },
+          { id: 'TJ-918', dist: '2.1 km W', depthFt: 240, year: 2021, yield: '28 LPM (1.5")', success: true },
+        ],
+        operators: [
+          { name: 'Chola Delta Borewells', loc: 'Thanjavur', rig: 'Rotary Mud-Circulation 6"', exp: '22 yrs', rating: '4.9', phone: '+91 98424 07120' },
+          { name: 'Kaveri Agro Tube-Wells', loc: 'Kumbakonam – Thanjavur', rig: 'Rotary + Filter-Point Rig', exp: '16 yrs', rating: '4.7', phone: '+91 97897 05543' },
+          { name: 'Delta Hydro-Tech Services', loc: 'Orathanadu, Thanjavur', rig: 'Survey + Rotary Rig', exp: '11 yrs', rating: '4.6', phone: '+91 94435 01980' },
+        ],
+      },
+      {
+        id: 'tiruppur',
+        nameEn: 'Tiruppur',
+        nameTa: 'திருப்பூர்',
+        districtEn: 'Tiruppur',
+        districtTa: 'திருப்பூர்',
+        lat: 11.1085,
+        lng: 77.3411,
+        potential: 'LOW',
+        possibility: 34,
+        depthMinFt: 420,
+        depthMaxFt: 620,
+        evidenceEn: 'Moderate Data',
+        evidenceTa: 'மிதமான தரவு',
+        riskEn: 'High (Over-Exploited)',
+        riskTa: 'அதிகம் (அதிக நீர் எடுப்பு)',
+        blockStatus: 'Over-Exploited',
+        formationEn: 'Crystalline Hornblende Gneiss & Massive Charnockite',
+        formationTa: 'படிக நைஸ் & திடமான சார்னோகைட் பாறை',
+        rainfallMm: 610,
+        elevationM: 295,
+        slopeEn: 'Semi-Arid Undulating Plain (3–6°)',
+        slopeTa: 'வறண்ட சமவெளி (3–6°)',
+        zones: {
+          green: [300, 410],
+          yellow: [430, 560],
+          red: [620, 820],
+        },
+        wells: [
+          { id: 'TP-101', dist: '0.7 km W', depthFt: 580, year: 2023, yield: 'Dry / <2 LPM', success: false },
+          { id: 'TP-106', dist: '1.1 km N', depthFt: 450, year: 2022, yield: '16 LPM (1.0")', success: true },
+          { id: 'TP-112', dist: '1.6 km E', depthFt: 650, year: 2024, yield: 'Dry', success: false },
+          { id: 'TP-119', dist: '2.0 km S', depthFt: 490, year: 2021, yield: '20 LPM (1.0")', success: true },
+        ],
+        operators: [
+          { name: 'Noyyal Deep Rig Borewells', loc: 'Tiruppur', rig: 'Super Hydraulic 6.5" DTH', exp: '18 yrs', rating: '4.6', phone: '+91 98422 08941' },
+          { name: 'Avinashi Hydro-Drillers', loc: 'Avinashi – Tiruppur', rig: 'Lorry-Mounted 6.5"', exp: '13 yrs', rating: '4.5', phone: '+91 97888 03219' },
+          { name: 'Kongu Earth-Scan & Borewells', loc: 'Palladam, Tiruppur', rig: 'VES Survey + 6.5" Rig', exp: '11 yrs', rating: '4.7', phone: '+91 94436 06420' },
+        ],
+      },
+      {
+        id: 'namakkal',
+        nameEn: 'Namakkal',
+        nameTa: 'நாமக்கல்',
+        districtEn: 'Namakkal',
+        districtTa: 'நாமக்கல்',
+        lat: 11.2189,
+        lng: 78.1677,
+        potential: 'LOW',
+        possibility: 32,
+        depthMinFt: 450,
+        depthMaxFt: 650,
+        evidenceEn: 'Limited Data',
+        evidenceTa: 'குறைவான தரவு',
+        riskEn: 'High (Deep Hard-Rock)',
+        riskTa: 'அதிகம் (ஆழமான கடினப் பாறை)',
+        blockStatus: 'Over-Exploited',
+        formationEn: 'Hard Granitic Gneiss & Charnockite Complex',
+        formationTa: 'கடின கிரானைட் நைஸ் & சார்னோகைட் பாறை',
+        rainfallMm: 670,
+        elevationM: 218,
+        slopeEn: 'Rocky Pediment Plain (3–6°)',
+        slopeTa: 'பாறைச் சரிவு சமவெளி (3–6°)',
+        zones: {
+          green: [310, 420],
+          yellow: [450, 580],
+          red: [640, 840],
+        },
+        wells: [
+          { id: 'NK-204', dist: '0.6 km S', depthFt: 610, year: 2023, yield: 'Dry', success: false },
+          { id: 'NK-210', dist: '1.2 km E', depthFt: 470, year: 2022, yield: '20 LPM (1.1")', success: true },
+          { id: 'NK-216', dist: '1.7 km NW', depthFt: 680, year: 2024, yield: 'Dry / <2 LPM', success: false },
+          { id: 'NK-223', dist: '2.3 km N', depthFt: 440, year: 2021, yield: '24 LPM (1.2")', success: true },
+        ],
+        operators: [
+          { name: 'Kolli Hills Borewell Rigs', loc: 'Namakkal', rig: 'Heavy Hydraulic 6.5" DTH', exp: '20 yrs', rating: '4.7', phone: '+91 98427 09215' },
+          { name: 'Tiruchengode Rig Services', loc: 'Namakkal – Tiruchengode', rig: 'Lorry-Mounted 6.5"–7"', exp: '16 yrs', rating: '4.8', phone: '+91 97891 04480' },
+          { name: 'Rasipuram Geo-Survey & Rigs', loc: 'Rasipuram, Namakkal', rig: 'VES Resistivity + Deep Rig', exp: '12 yrs', rating: '4.6', phone: '+91 94437 02291' },
+        ],
+      },
+    ];
+
+    // =========================================================================
+    // 3. APPLICATION STATE
+    // =========================================================================
+    let currentLang = 'en';
+    let currentStage = 1;
+    let highestStage = 1;
+    let currentMapStyle = 'street'; // 'street' (Esri World Street Map) | 'satellite' (Esri World Imagery)
+    let currentUser = { name: 'Demo Farmer', role: 'Farmer', email: 'demo@geosense.in' };
+    let selectedSite = { ...tnLocations[0] };
+    let currentReportId = '';
+
+    // 4 Independent Leaflet Map Instances (ensures crisp layout across all stages)
+    let map2 = null, marker2 = null;
+    let map3 = null, marker3 = null, s3Layers = {};
+    let map4 = null, marker4 = null, s4ZoneGroup = null;
+    let map5 = null, marker5 = null, s5ZoneGroup = null;
+    const baseTileLayers = { map2: null, map3: null, map4: null, map5: null };
+
+    // =========================================================================
+    // 4. THEME (LIGHT DEFAULT / DARK TOGGLE), MAP TILES & LANGUAGE TOGGLE
+    // =========================================================================
+    function getActiveTileConfig() {
+      if (currentMapStyle === 'satellite') {
+        return {
+          url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+          options: {
+            maxZoom: 19,
+            attribution: 'Tiles &copy; Esri World Imagery | GeoSense',
+          },
+        };
+      }
+      return {
+        url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}',
+        options: {
+          maxZoom: 19,
+          attribution: 'Tiles &copy; Esri | GeoSense',
+        },
+      };
+    }
+
+    function applyBaseTileLayer(mapInstance, key) {
+      if (!mapInstance) return;
+      if (baseTileLayers[key]) {
+        mapInstance.removeLayer(baseTileLayers[key]);
+      }
+      const cfg = getActiveTileConfig();
+      baseTileLayers[key] = L.tileLayer(cfg.url, cfg.options).addTo(mapInstance);
+      baseTileLayers[key].bringToBack();
+    }
+
+    function updateAllMapBaseLayers() {
+      applyBaseTileLayer(map2, 'map2');
+      applyBaseTileLayer(map3, 'map3');
+      applyBaseTileLayer(map4, 'map4');
+      applyBaseTileLayer(map5, 'map5');
+    }
+
+    function setMapStyle(style) {
+      currentMapStyle = style;
+      document.documentElement.setAttribute('data-map-style', style);
+      updateMapStyleButtons();
+      updateAllMapBaseLayers();
+    }
+
+    function updateMapStyleButtons() {
+      document.querySelectorAll('.map-style-street').forEach((btn) => {
+        btn.className = `map-style-street px-3 py-1 rounded-lg text-xs font-bold transition-all ${
+          currentMapStyle === 'street' ? 'bg-[#1A5D1A] text-white shadow-sm' : 'gs-text-sec'
+        }`;
+      });
+      document.querySelectorAll('.map-style-sat').forEach((btn) => {
+        btn.className = `map-style-sat px-3 py-1 rounded-lg text-xs font-bold transition-all ${
+          currentMapStyle === 'satellite' ? 'bg-[#1A5D1A] text-white shadow-sm' : 'gs-text-sec'
+        }`;
+      });
+    }
+
+    function toggleTheme() {
+      const html = document.documentElement;
+      const isDark = html.getAttribute('data-theme') === 'dark';
+      html.setAttribute('data-theme', isDark ? 'light' : 'dark');
+      updateThemeIcons();
+    }
+
+    function updateThemeIcons() {
+      const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
+      document.querySelectorAll('.theme-icon-sun').forEach((el) => el.classList.toggle('hidden', !isDark));
+      document.querySelectorAll('.theme-icon-moon').forEach((el) => el.classList.toggle('hidden', isDark));
+    }
+
+    function setLanguage(lang) {
+      currentLang = lang;
+      const t = i18n[lang];
+
+      // Update toggle buttons
+      document.querySelectorAll('.lang-btn-en').forEach((btn) => {
+        btn.className = `lang-btn-en px-2.5 py-1 rounded-lg text-xs font-bold transition-all ${
+          lang === 'en' ? 'bg-[#1A5D1A] text-white shadow-sm' : 'gs-text-sec'
+        }`;
+      });
+      document.querySelectorAll('.lang-btn-ta').forEach((btn) => {
+        btn.className = `lang-btn-ta px-2.5 py-1 rounded-lg text-xs font-bold transition-all ${
+          lang === 'ta' ? 'bg-[#1A5D1A] text-white shadow-sm' : 'gs-text-sec'
+        }`;
+      });
+
+      // Translate static text nodes
+      document.querySelectorAll('[data-i18n]').forEach((el) => {
+        const key = el.getAttribute('data-i18n');
+        if (t[key]) el.textContent = t[key];
+      });
+
+      // Translate placeholders
+      document.querySelectorAll('[data-i18n-placeholder]').forEach((el) => {
+        const key = el.getAttribute('data-i18n-placeholder');
+        if (t[key]) el.placeholder = t[key];
+      });
+
+      // Re-render dynamic stage views
+      renderStepper();
+      renderTnChips();
+      updateStage2SelectedUI();
+      if (currentStage >= 3) renderStage3Data();
+      if (currentStage >= 4) renderStage4Data();
+      if (currentStage === 5) renderStage5Report();
+    }
+
+    // =========================================================================
+    // 5. AUTHENTICATION (STAGE 1)
+    // =========================================================================
+    function switchAuthTab(mode) {
+      const loginForm = document.getElementById('form-login');
+      const signupForm = document.getElementById('form-signup');
+      const tabLogin = document.getElementById('tab-login');
+      const tabSignup = document.getElementById('tab-signup');
+
+      if (mode === 'login') {
+        loginForm.classList.remove('hidden');
+        signupForm.classList.add('hidden');
+        tabLogin.className = 'py-2 rounded-lg text-sm font-bold bg-[#1A5D1A] text-white shadow-sm transition-all';
+        tabSignup.className = 'py-2 rounded-lg text-sm font-bold gs-text-sec transition-all';
+      } else {
+        signupForm.classList.remove('hidden');
+        loginForm.classList.add('hidden');
+        tabSignup.className = 'py-2 rounded-lg text-sm font-bold bg-[#1A5D1A] text-white shadow-sm transition-all';
+        tabLogin.className = 'py-2 rounded-lg text-sm font-bold gs-text-sec transition-all';
+      }
+    }
+
+    function handleAuthSubmit(e, mode) {
+      e.preventDefault();
+      if (mode === 'login') {
+        const email = document.getElementById('login-email').value.trim();
+        const namePart = email.split('@')[0].replace(/[._]/g, ' ');
+        currentUser = {
+          name: namePart.charAt(0).toUpperCase() + namePart.slice(1),
+          role: 'Member',
+          email,
+        };
+      } else {
+        currentUser = {
+          name: document.getElementById('signup-name').value.trim() || 'GeoSense User',
+          role: document.getElementById('signup-role').value,
+          email: document.getElementById('signup-email').value.trim(),
+        };
+      }
+      completeLogin();
+    }
+
+    function quickDemoLogin() {
+      currentUser = { name: 'Demo Judge / Farmer', role: 'Farmer', email: 'demo@geosense.in' };
+      completeLogin();
+    }
+
+    function completeLogin() {
+      document.getElementById('user-badge-name').textContent = currentUser.name;
+      document.getElementById('app-header').classList.remove('hidden');
+      highestStage = Math.max(highestStage, 2);
+      showToast(i18n[currentLang].toastLogin);
+      goToStage(2);
+    }
+
+    function logout() {
+      document.getElementById('app-header').classList.add('hidden');
+      highestStage = 1;
+      goToStage(1);
+    }
+
+    // =========================================================================
+    // 6. STAGE NAVIGATION & INTERACTIVE 5-STEP STEPPER
+    // =========================================================================
+    function goToStage(stageNum) {
+      currentStage = stageNum;
+      if (stageNum > highestStage) highestStage = stageNum;
+
+      // Toggle stage sections
+      for (let i = 1; i <= 5; i++) {
+        const sec = document.getElementById(`stage-${i}`);
+        sec.classList.toggle('active', i === stageNum);
+      }
+
+      // Header visibility
+      document.getElementById('app-header').classList.toggle('hidden', stageNum === 1);
+      renderStepper();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+
+      // Initialize & invalidate Leaflet maps per stage (CRITICAL for zero blank tiles)
+      if (stageNum === 2) {
+        initMapStage2();
+        setTimeout(() => {
+          if (map2) map2.invalidateSize();
+        }, 150);
+      } else if (stageNum === 3) {
+        renderStage3Data();
+        initMapStage3();
+        runGeologicalScan();
+        setTimeout(() => {
+          if (map3) {
+            map3.invalidateSize();
+            map3.setView([selectedSite.lat, selectedSite.lng], 13);
+          }
+        }, 150);
+      } else if (stageNum === 4) {
+        renderStage4Data();
+        initMapStage4();
+        setTimeout(() => {
+          if (map4) {
+            map4.invalidateSize();
+            map4.setView([selectedSite.lat, selectedSite.lng], 13);
+          }
+        }, 150);
+      } else if (stageNum === 5) {
+        renderStage5Report();
+        initMapStage5();
+        setTimeout(() => {
+          if (map5) {
+            map5.invalidateSize();
+            map5.setView([selectedSite.lat, selectedSite.lng], 13);
+          }
+        }, 150);
+      }
+    }
+
+    function renderStepper() {
+      const container = document.getElementById('stepper-container');
+      const labels = i18n[currentLang].steps;
+      container.innerHTML = '';
+
+      labels.forEach((label, idx) => {
+        const step = idx + 1;
+        const isCurrent = step === currentStage;
+        const isCompleted = step < currentStage || step <= highestStage;
+        const canClick = step >= 2 && step <= highestStage;
+
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.disabled = !canClick;
+        btn.onclick = () => {
+          if (canClick) goToStage(step);
+        };
+        btn.className = `flex items-center gap-2 text-xs font-bold px-2.5 py-1 rounded-lg transition-all ${
+          isCurrent
+            ? 'bg-[#1A5D1A] text-white shadow-sm'
+            : canClick
+            ? 'gs-subtle hover:opacity-85 cursor-pointer'
+            : 'opacity-45 cursor-not-allowed'
+        }`;
+
+        btn.innerHTML = `
+          <span class="w-5 h-5 rounded-full inline-flex items-center justify-center text-[11px] font-extrabold ${
+            isCurrent
+              ? 'bg-white text-[#1A5D1A]'
+              : isCompleted
+              ? 'bg-emerald-600 text-white'
+              : 'bg-slate-300 text-slate-700'
+          }">${step < currentStage ? '✓' : step}</span>
+          <span>${label}</span>
+        `;
+        container.appendChild(btn);
+
+        if (step < 5) {
+          const line = document.createElement('div');
+          line.className = `flex-1 h-0.5 rounded-full ${step < currentStage ? 'bg-emerald-600' : 'gs-subtle'}`;
+          container.appendChild(line);
+        }
+      });
+    }
+
+    // =========================================================================
+    // 7. HELPER: CUSTOM PIN ICON & ARBITRARY COORDINATE GENERATOR
+    // =========================================================================
+    function createGeoSenseIcon() {
+      return L.divIcon({
+        className: 'geosense-pin-wrap',
+        html: '<div class="geosense-pin-dot"></div>',
+        iconSize: [26, 26],
+        iconAnchor: [13, 13],
+      });
+    }
+
+    function buildSiteForCoordinates(lat, lng) {
+      // Find nearest Tamil Nadu preset to inherit realistic regional geology & operators
+      let nearest = tnLocations[0];
+      let minDist = Infinity;
+      for (const loc of tnLocations) {
+        const d = Math.hypot(lat - loc.lat, lng - loc.lng);
+        if (d < minDist) {
+          minDist = d;
+          nearest = loc;
+        }
+      }
+
+      // If clicked very close to a preset, return that preset with updated exact coordinates
+      if (minDist < 0.08) {
+        return { ...nearest, lat: Number(lat.toFixed(4)), lng: Number(lng.toFixed(4)) };
+      }
+
+      // Otherwise generate a deterministic realistic site profile rooted in the nearest TN district
+      const seed = Math.abs(Math.sin(lat * 12.9898 + lng * 78.233) * 43758.5453) % 1;
+      const pot = seed > 0.62 ? 'GOOD' : seed > 0.3 ? 'MODERATE' : 'LOW';
+      const poss = pot === 'GOOD' ? Math.round(70 + seed * 16) : pot === 'MODERATE' ? Math.round(45 + seed * 18) : Math.round(22 + seed * 15);
+      const dMin = pot === 'GOOD' ? 140 : pot === 'MODERATE' ? 250 : 440;
+      const dMax = pot === 'GOOD' ? 240 : pot === 'MODERATE' ? 380 : 640;
+
+      return {
+        ...nearest,
+        id: 'custom-tn',
+        nameEn: `Pinned Farm near ${nearest.nameEn}`,
+        nameTa: `${nearest.nameTa} அருகிலுள்ள இடம்`,
+        lat: Number(lat.toFixed(4)),
+        lng: Number(lng.toFixed(4)),
+        potential: pot,
+        possibility: poss,
+        depthMinFt: dMin,
+        depthMaxFt: dMax,
+        evidenceEn: 'Limited Data',
+        evidenceTa: 'குறைவான தரவு',
+        riskEn: pot === 'GOOD' ? 'Low–Moderate' : pot === 'MODERATE' ? 'Moderate' : 'High (Dry Bore Risk)',
+        riskTa: pot === 'GOOD' ? 'குறைவு–மிதமானது' : pot === 'MODERATE' ? 'மிதமானது' : 'அதிகம் (வறண்ட அபாயம்)',
+        blockStatus: pot === 'GOOD' ? 'Safe' : pot === 'MODERATE' ? 'Semi-Critical' : 'Over-Exploited',
+        zones: {
+          green: [Math.max(100, dMin - 30), dMin + 70],
+          yellow: [dMin + 90, dMax + 60],
+          red: [dMax + 110, dMax + 260],
+        },
+        wells: [
+          { id: 'TN-C01', dist: '0.6 km N', depthFt: dMin + 20, year: 2023, yield: pot === 'LOW' ? 'Dry / <2 LPM' : '34 LPM (1.8")', success: pot !== 'LOW' },
+          { id: 'TN-C02', dist: '1.1 km E', depthFt: dMin + 65, year: 2022, yield: '26 LPM (1.4")', success: true },
+          { id: 'TN-C03', dist: '1.6 km SW', depthFt: dMax + 70, year: 2021, yield: 'Dry', success: false },
+          { id: 'TN-C04', dist: '2.0 km SE', depthFt: dMin + 40, year: 2024, yield: pot === 'GOOD' ? '44 LPM (2.4")' : '18 LPM (1.0")', success: true },
+        ],
+      };
+    }
+
+    // =========================================================================
+    // 8. STAGE 2: TAMIL NADU MAP, SEARCH & CHIPS
+    // =========================================================================
+    function initMapStage2() {
+      if (map2) return;
+      map2 = L.map('map-stage2', { center: [11.1271, 78.6569], zoom: 7 });
+      applyBaseTileLayer(map2, 'map2');
+
+      marker2 = L.marker([selectedSite.lat, selectedSite.lng], { icon: createGeoSenseIcon() }).addTo(map2);
+
+      map2.on('click', (e) => {
+        selectedSite = buildSiteForCoordinates(e.latlng.lat, e.latlng.lng);
+        marker2.setLatLng([selectedSite.lat, selectedSite.lng]);
+        renderTnChips();
+        updateStage2SelectedUI();
+      });
+
+      renderTnChips();
+      updateStage2SelectedUI();
+    }
+
+    function renderTnChips() {
+      const container = document.getElementById('tn-chips');
+      if (!container) return;
+      container.innerHTML = '';
+      tnLocations.forEach((loc) => {
+        const isActive = selectedSite.id === loc.id;
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = `px-3 py-1.5 rounded-full text-xs font-bold transition-all ${
+          isActive
+            ? 'bg-[#1A5D1A] text-white shadow-sm'
+            : 'gs-subtle hover:opacity-85'
+        }`;
+        btn.textContent = currentLang === 'ta' ? loc.nameTa : loc.nameEn;
+        btn.onclick = () => pickPresetLocation(loc);
+        container.appendChild(btn);
+      });
+    }
+
+    function pickPresetLocation(loc) {
+      selectedSite = { ...loc };
+      document.getElementById('autocomplete-list').classList.add('hidden');
+      document.getElementById('tn-search-input').value = currentLang === 'ta' ? loc.nameTa : loc.nameEn;
+      if (marker2 && map2) {
+        marker2.setLatLng([loc.lat, loc.lng]);
+        map2.flyTo([loc.lat, loc.lng], 10, { duration: 0.7 });
+      }
+      renderTnChips();
+      updateStage2SelectedUI();
+    }
+
+    function handleAutocomplete(query) {
+      const list = document.getElementById('autocomplete-list');
+      const q = query.trim().toLowerCase();
+      if (!q) {
+        list.classList.add('hidden');
+        return;
+      }
+      const matches = tnLocations.filter(
+        (l) =>
+          l.nameEn.toLowerCase().includes(q) ||
+          l.districtEn.toLowerCase().includes(q) ||
+          l.nameTa.includes(q) ||
+          l.districtTa.includes(q)
+      );
+      if (!matches.length) {
+        list.classList.add('hidden');
+        return;
+      }
+      list.innerHTML = '';
+      matches.forEach((loc) => {
+        const item = document.createElement('button');
+        item.type = 'button';
+        item.className = 'w-full text-left px-4 py-2.5 text-sm hover:bg-emerald-50 dark:hover:bg-emerald-950/50 flex justify-between items-center';
+        item.innerHTML = `
+          <span class="font-semibold">${currentLang === 'ta' ? loc.nameTa : loc.nameEn}</span>
+          <span class="text-xs gs-text-muted">${currentLang === 'ta' ? loc.districtTa : loc.districtEn}</span>
+        `;
+        item.onclick = () => pickPresetLocation(loc);
+        list.appendChild(item);
+      });
+      list.classList.remove('hidden');
+    }
+
+    function handleLocationSearch(e) {
+      e.preventDefault();
+      const q = document.getElementById('tn-search-input').value.trim().toLowerCase();
+      if (!q) return;
+      const match = tnLocations.find(
+        (l) =>
+          l.nameEn.toLowerCase().includes(q) ||
+          l.districtEn.toLowerCase().includes(q) ||
+          l.nameTa.includes(q) ||
+          l.districtTa.includes(q)
+      );
+      if (match) {
+        pickPresetLocation(match);
+      } else {
+        showToast(i18n[currentLang].toastNotFound);
+      }
+    }
+
+    function updateStage2SelectedUI() {
+      const place = currentLang === 'ta'
+        ? `${selectedSite.nameTa}, ${selectedSite.districtTa}`
+        : `${selectedSite.nameEn}, ${selectedSite.districtEn}`;
+      document.getElementById('stage2-selected-name').textContent = place;
+      document.getElementById('stage2-selected-coords').textContent = `${selectedSite.lat.toFixed(4)}° N, ${selectedSite.lng.toFixed(4)}° E`;
+    }
+
+    // =========================================================================
+    // 9. STAGE 3: FOCUSED MAP, GIS LAYERS & GEOLOGICAL SCAN
+    // =========================================================================
+    function initMapStage3() {
+      if (!map3) {
+        map3 = L.map('map-stage3', { center: [selectedSite.lat, selectedSite.lng], zoom: 13 });
+        applyBaseTileLayer(map3, 'map3');
+
+        s3Layers = {
+          aquifer: L.layerGroup().addTo(map3),
+          terrain: L.layerGroup().addTo(map3),
+          rainfall: L.layerGroup(),
+          wells: L.layerGroup().addTo(map3),
+        };
+        marker3 = L.marker([selectedSite.lat, selectedSite.lng], { icon: createGeoSenseIcon() }).addTo(map3);
+      } else {
+        marker3.setLatLng([selectedSite.lat, selectedSite.lng]);
+      }
+
+      // Rebuild GIS Overlays around pin
+      Object.values(s3Layers).forEach((g) => g.clearLayers());
+      const { lat, lng } = selectedSite;
+
+      // Aquifer
+      L.circle([lat, lng], { radius: 1400, color: '#16a34a', weight: 1.5, fillColor: '#16a34a', fillOpacity: 0.14 })
+        .bindPopup(`<strong>Aquifer Layer</strong><br>${selectedSite.formationEn}`)
+        .addTo(s3Layers.aquifer);
+
+      // Terrain Slope
+      L.circle([lat, lng], { radius: 950, color: '#d97706', weight: 2, dashArray: '6,6', fillOpacity: 0.06 })
+        .bindPopup(`<strong>Terrain</strong><br>${selectedSite.slopeEn} (${selectedSite.elevationM} m)`)
+        .addTo(s3Layers.terrain);
+
+      // Rainfall Zone
+      L.circle([lat + 0.004, lng - 0.004], { radius: 1850, color: '#1A73E8', weight: 1.5, fillColor: '#1A73E8', fillOpacity: 0.12 })
+        .bindPopup(`<strong>Annual Rainfall</strong><br>~${selectedSite.rainfallMm} mm/yr`)
+        .addTo(s3Layers.rainfall);
+
+      // Nearby Wells
+      const wellOffsets = [
+        [0.006, 0.005],
+        [-0.005, 0.007],
+        [0.005, -0.007],
+        [-0.007, -0.005],
+        [0.009, 0.001],
+      ];
+      selectedSite.wells.forEach((w, idx) => {
+        const off = wellOffsets[idx % wellOffsets.length];
+        L.circleMarker([lat + off[0], lng + off[1]], {
+          radius: 7,
+          color: '#ffffff',
+          weight: 2,
+          fillColor: w.success ? '#7c3aed' : '#dc2626',
+          fillOpacity: 0.9,
+        })
+          .bindPopup(`<strong>${w.id}</strong> (${w.dist})<br>Depth: ${w.depthFt} ft (${ftToM(w.depthFt)} m)<br>Status: ${w.success ? 'Successful' : 'Failed / Dry'}`)
+          .addTo(s3Layers.wells);
+      });
+    }
+
+    function toggleStage3Layer(key) {
+      if (!map3 || !s3Layers[key]) return;
+      const checked = document.getElementById(`s3-layer-${key}`).checked;
+      if (checked) s3Layers[key].addTo(map3);
+      else map3.removeLayer(s3Layers[key]);
+    }
+
+    function renderStage3Data() {
+      const place = currentLang === 'ta'
+        ? `${selectedSite.nameTa}, ${selectedSite.districtTa}`
+        : `${selectedSite.nameEn}, ${selectedSite.districtEn}`;
+      document.getElementById('stage3-title').textContent = place;
+      document.getElementById('s3-district').textContent = place;
+      document.getElementById('s3-coords').textContent = `${selectedSite.lat.toFixed(4)}° N, ${selectedSite.lng.toFixed(4)}° E`;
+      document.getElementById('s3-formation').textContent = currentLang === 'ta' ? selectedSite.formationTa : selectedSite.formationEn;
+      document.getElementById('s3-rainfall').textContent = `~${selectedSite.rainfallMm} mm / yr`;
+      document.getElementById('s3-elevation').textContent = `${selectedSite.elevationM} m (${currentLang === 'ta' ? selectedSite.slopeTa : selectedSite.slopeEn})`;
+
+      const statusEl = document.getElementById('s3-block-status');
+      statusEl.textContent = selectedSite.blockStatus;
+      if (selectedSite.blockStatus === 'Safe') {
+        statusEl.className = 'px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300';
+      } else if (selectedSite.blockStatus === 'Over-Exploited') {
+        statusEl.className = 'px-2.5 py-0.5 rounded-full text-xs font-bold bg-red-100 text-red-800 dark:bg-red-950 dark:text-red-300';
+      } else {
+        statusEl.className = 'px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300';
+      }
+    }
+
+    let scanTimers = [];
+    function runGeologicalScan() {
+      scanTimers.forEach((id) => clearTimeout(id));
+      scanTimers = [];
+      const bar = document.getElementById('scan-progress-bar');
+      bar.style.width = '8%';
+
+      for (let i = 1; i <= 4; i++) {
+        const li = document.getElementById(`scan-step-${i}`);
+        li.className = 'flex items-center gap-2 gs-text-muted';
+        li.querySelector('.scan-icon').textContent = '•';
+        li.querySelector('.scan-icon').className = 'scan-icon w-4 h-4 rounded-full border gs-border inline-flex items-center justify-center text-[10px]';
+      }
+
+      [1, 2, 3, 4].forEach((step, idx) => {
+        const tid = setTimeout(() => {
+          bar.style.width = `${step * 25}%`;
+          const li = document.getElementById(`scan-step-${step}`);
+          li.className = 'flex items-center gap-2 text-emerald-700 dark:text-emerald-400 font-semibold';
+          const icon = li.querySelector('.scan-icon');
+          icon.textContent = '✓';
+          icon.className = 'scan-icon w-4 h-4 rounded-full bg-emerald-600 text-white inline-flex items-center justify-center text-[10px] font-bold';
+        }, (idx + 1) * 280);
+        scanTimers.push(tid);
+      });
+    }
+
+    // =========================================================================
+    // 10. STAGE 4: GROUNDWATER ANALYSIS + RED/YELLOW/GREEN ZONES + WELLS + OPS
+    // =========================================================================
+    function drawColourZonesOnMap(targetMap, zoneGroup, site) {
+      zoneGroup.clearLayers();
+      const { lat, lng, zones } = site;
+
+      const gFt = `${zones.green[0]}–${zones.green[1]} ft`;
+      const gM = `${ftToM(zones.green[0])}–${ftToM(zones.green[1])} m`;
+      const yFt = `${zones.yellow[0]}–${zones.yellow[1]} ft`;
+      const yM = `${ftToM(zones.yellow[0])}–${ftToM(zones.yellow[1])} m`;
+      const rFt = `${zones.red[0]}+ ft`;
+      const rM = `${ftToM(zones.red[0])}+ m`;
+
+      // Arrange realistic surrounding micro-zones around the pinned site
+      const primaryOffset = site.potential === 'GOOD' ? [0, 0] : [-0.0045, -0.005];
+      const modOffset = site.potential === 'MODERATE' ? [0, 0] : [0.0045, 0.004];
+      const redOffset = site.potential === 'LOW' ? [0, 0] : [0.0055, -0.0055];
+
+      // GREEN ZONE (Good Possibility)
+      L.circle([lat + primaryOffset[0], lng + primaryOffset[1]], {
+        radius: 680,
+        color: '#15803d',
+        weight: 2,
+        fillColor: '#22c55e',
+        fillOpacity: 0.34,
+      })
+        .bindTooltip(`GREEN: Good (${gFt} / ${gM})`, { sticky: true })
+        .bindPopup(`<strong>GREEN ZONE — Good Possibility</strong><br>Depth Range: <b>${gFt} (${gM})</b><br>Weathered fracture pocket with stronger recharge.`)
+        .addTo(zoneGroup);
+
+      // YELLOW ZONE (Moderate Possibility)
+      L.circle([lat + modOffset[0], lng + modOffset[1]], {
+        radius: 760,
+        color: '#b45309',
+        weight: 2,
+        fillColor: '#facc15',
+        fillOpacity: 0.32,
+      })
+        .bindTooltip(`YELLOW: Moderate (${yFt} / ${yM})`, { sticky: true })
+        .bindPopup(`<strong>YELLOW ZONE — Moderate Possibility</strong><br>Depth Range: <b>${yFt} (${yM})</b><br>Seasonal yield variation; verify with VES survey.`)
+        .addTo(zoneGroup);
+
+      // RED ZONE (Extreme / No-Water Risk)
+      L.circle([lat + redOffset[0], lng + redOffset[1]], {
+        radius: 640,
+        color: '#b91c1c',
+        weight: 2,
+        fillColor: '#ef4444',
+        fillOpacity: 0.34,
+      })
+        .bindTooltip(`RED: Extreme Risk (${rFt} / ${rM})`, { sticky: true })
+        .bindPopup(`<strong>RED ZONE — Extreme / Low-to-No Water Risk</strong><br>Depth Range: <b>${rFt} (${rM})</b><br>High dry-bore risk (massive hard-rock / stressed ridge).`)
+        .addTo(zoneGroup);
+    }
+
+    function initMapStage4() {
+      if (!map4) {
+        map4 = L.map('map-stage4', { center: [selectedSite.lat, selectedSite.lng], zoom: 13 });
+        applyBaseTileLayer(map4, 'map4');
+        s4ZoneGroup = L.layerGroup().addTo(map4);
+        marker4 = L.marker([selectedSite.lat, selectedSite.lng], { icon: createGeoSenseIcon() }).addTo(map4);
+      } else {
+        marker4.setLatLng([selectedSite.lat, selectedSite.lng]);
+      }
+      drawColourZonesOnMap(map4, s4ZoneGroup, selectedSite);
+    }
+
+    function renderStage4Data() {
+      const t = i18n[currentLang];
+      const s = selectedSite;
+      const place = currentLang === 'ta' ? `${s.nameTa}, ${s.districtTa}` : `${s.nameEn}, ${s.districtEn}`;
+      document.getElementById('stage4-title').textContent = place;
+
+      // Potential Badge
+      const badge = document.getElementById('s4-potential-badge');
+      badge.textContent = t.potLabels[s.potential];
+      const bar = document.getElementById('s4-possibility-bar');
+      if (s.potential === 'GOOD') {
+        badge.className = 'px-3 py-1 rounded-full text-sm font-extrabold bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300';
+        bar.className = 'h-full rounded-full bg-emerald-600 transition-all duration-500';
+      } else if (s.potential === 'LOW') {
+        badge.className = 'px-3 py-1 rounded-full text-sm font-extrabold bg-red-100 text-red-800 dark:bg-red-950 dark:text-red-300';
+        bar.className = 'h-full rounded-full bg-red-600 transition-all duration-500';
+      } else {
+        badge.className = 'px-3 py-1 rounded-full text-sm font-extrabold bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300';
+        bar.className = 'h-full rounded-full bg-amber-500 transition-all duration-500';
+      }
+
+      document.getElementById('s4-potential-note').textContent =
+        currentLang === 'ta' ? s.formationTa : s.formationEn;
+      document.getElementById('s4-possibility-val').textContent = `${s.possibility}%`;
+      bar.style.width = `${s.possibility}%`;
+
+      // Depth Range in BOTH Feet & Metres
+      document.getElementById('s4-depth-ft').textContent = `${s.depthMinFt} – ${s.depthMaxFt} ft`;
+      document.getElementById('s4-depth-m').textContent = `(${ftToM(s.depthMinFt)} – ${ftToM(s.depthMaxFt)} m)`;
+
+      // Evidence & Risk
+      document.getElementById('s4-evidence-val').textContent = currentLang === 'ta' ? s.evidenceTa : s.evidenceEn;
+      document.getElementById('s4-risk-val').textContent = `${currentLang === 'ta' ? 'அபாயம்' : 'Risk'}: ${currentLang === 'ta' ? s.riskTa : s.riskEn}`;
+
+      // Legend ranges
+      document.getElementById('legend-green-range').textContent =
+        `${s.zones.green[0]}–${s.zones.green[1]} ft (${ftToM(s.zones.green[0])}–${ftToM(s.zones.green[1])} m)`;
+      document.getElementById('legend-yellow-range').textContent =
+        `${s.zones.yellow[0]}–${s.zones.yellow[1]} ft (${ftToM(s.zones.yellow[0])}–${ftToM(s.zones.yellow[1])} m)`;
+      document.getElementById('legend-red-range').textContent =
+        `${s.zones.red[0]}+ ft (${ftToM(s.zones.red[0])}+ m) · ${currentLang === 'ta' ? 'வறண்ட கிணறு அபாயம்' : 'High Dry Bore Risk'}`;
+
+      // Borewell History Table
+      const tbody = document.getElementById('s4-wells-tbody');
+      tbody.innerHTML = '';
+      s.wells.forEach((w) => {
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td class="py-3 px-4 font-semibold">${w.id} <span class="text-xs gs-text-muted font-normal">(${w.dist})</span></td>
+          <td class="py-3 px-4 font-bold">${w.depthFt} ft <span class="text-xs gs-text-sec font-medium">(${ftToM(w.depthFt)} m)</span></td>
+          <td class="py-3 px-4 gs-text-sec">${w.year}</td>
+          <td class="py-3 px-4 gs-text-sec">${w.yield}</td>
+          <td class="py-3 px-4">
+            <span class="px-2.5 py-0.5 rounded-full text-xs font-bold ${
+              w.success
+                ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300'
+                : 'bg-red-100 text-red-800 dark:bg-red-950 dark:text-red-300'
+            }">${w.success ? t.statusSuccess : t.statusFailed}</span>
+          </td>
+        `;
+        tbody.appendChild(tr);
+      });
+
+      // Suggested Nearby Borewell Operators Cards
+      const opGrid = document.getElementById('s4-operators-grid');
+      opGrid.innerHTML = '';
+      s.operators.forEach((op, idx) => {
+        const card = document.createElement('div');
+        card.className = 'gs-card rounded-2xl p-5 flex flex-col justify-between gap-4';
+        card.innerHTML = `
+          <div>
+            <div class="flex items-start justify-between gap-2">
+              <h4 class="text-sm font-extrabold leading-snug">${op.name}</h4>
+              <span class="px-2 py-0.5 rounded-lg bg-amber-100 text-amber-900 dark:bg-amber-950 dark:text-amber-300 text-xs font-bold shrink-0">★ ${op.rating}</span>
+            </div>
+            <p class="text-xs gs-text-muted mt-0.5">${op.loc}</p>
+            <div class="mt-3 space-y-1.5 text-xs gs-text-sec">
+              <div><strong class="gs-text-muted">${t.opRigLabel}</strong> ${op.rig}</div>
+              <div><strong class="gs-text-muted">${t.opExpLabel}</strong> ${op.exp}</div>
+              <div><strong class="gs-text-muted">${t.opPhoneLabel}</strong> <span class="font-mono font-semibold">${op.phone}</span></div>
+            </div>
+          </div>
+          <button type="button" onclick="openOperatorModal(${idx})" class="w-full py-2 px-3 rounded-xl gs-subtle hover:bg-[#1A5D1A] hover:text-white text-xs font-bold transition-colors">
+            ${t.viewContactBtn}
+          </button>
+        `;
+        opGrid.appendChild(card);
+      });
+    }
+
+    // Operator Modal Handlers
+    function openOperatorModal(idx) {
+      const op = selectedSite.operators[idx];
+      if (!op) return;
+      document.getElementById('modal-op-name').textContent = op.name;
+      document.getElementById('modal-op-loc').textContent = op.loc;
+      document.getElementById('modal-op-rig').textContent = op.rig;
+      document.getElementById('modal-op-exp').textContent = op.exp;
+      document.getElementById('modal-op-phone').textContent = op.phone;
+      document.getElementById('operator-modal').classList.remove('hidden');
+      document.getElementById('operator-modal').classList.add('flex');
+    }
+
+    function closeOperatorModal() {
+      document.getElementById('operator-modal').classList.add('hidden');
+      document.getElementById('operator-modal').classList.remove('flex');
+    }
+
+    function submitQuoteRequest(e) {
+      e.preventDefault();
+      closeOperatorModal();
+      document.getElementById('quote-form').reset();
+      showToast(i18n[currentLang].toastQuote);
+    }
+
+    // =========================================================================
+    // 11. STAGE 5: COMPREHENSIVE SITE REPORT + MAP + DOWNLOAD (.TXT)
+    // =========================================================================
+    function initMapStage5() {
+      if (!map5) {
+        map5 = L.map('map-stage5', { center: [selectedSite.lat, selectedSite.lng], zoom: 13 });
+        applyBaseTileLayer(map5, 'map5');
+        s5ZoneGroup = L.layerGroup().addTo(map5);
+        marker5 = L.marker([selectedSite.lat, selectedSite.lng], { icon: createGeoSenseIcon() }).addTo(map5);
+      } else {
+        marker5.setLatLng([selectedSite.lat, selectedSite.lng]);
+      }
+      drawColourZonesOnMap(map5, s5ZoneGroup, selectedSite);
+    }
+
+    function renderStage5Report() {
+      const t = i18n[currentLang];
+      const s = selectedSite;
+      const place = currentLang === 'ta' ? `${s.nameTa}, ${s.districtTa}` : `${s.nameEn}, ${s.districtEn}`;
+      currentReportId = `GS-TN-${new Date().getFullYear()}-${String(Math.floor(1000 + Math.random() * 9000))}`;
+
+      document.getElementById('s5-location').textContent = place;
+      document.getElementById('s5-coords').textContent = `${s.lat.toFixed(4)}° N, ${s.lng.toFixed(4)}° E`;
+      document.getElementById('s5-report-id').textContent = currentReportId;
+      document.getElementById('s5-date').textContent = new Date().toLocaleString();
+
+      document.getElementById('s5-potential').textContent = t.potLabels[s.potential];
+      document.getElementById('s5-possibility').textContent = `${s.possibility}%`;
+      document.getElementById('s5-depth').textContent = `${s.depthMinFt}–${s.depthMaxFt} ft (${ftToM(s.depthMinFt)}–${ftToM(s.depthMaxFt)} m)`;
+      document.getElementById('s5-evidence').textContent = currentLang === 'ta' ? s.evidenceTa : s.evidenceEn;
+      document.getElementById('s5-risk').textContent = currentLang === 'ta' ? s.riskTa : s.riskEn;
+
+      document.getElementById('s5-geology').textContent = currentLang === 'ta' ? s.formationTa : s.formationEn;
+      document.getElementById('s5-terrain').textContent = `${s.elevationM} m · ${currentLang === 'ta' ? s.slopeTa : s.slopeEn}`;
+      document.getElementById('s5-rainfall').textContent = `~${s.rainfallMm} mm / year`;
+
+      const successCount = s.wells.filter((w) => w.success).length;
+      document.getElementById('s5-well-summary').textContent =
+        currentLang === 'ta'
+          ? `${s.wells.length} மாதிரி பதிவுகளில் ${successCount} வெற்றி (${s.blockStatus})`
+          : `${successCount} of ${s.wells.length} nearby sample wells successful (${s.blockStatus} block)`;
+
+      // Stage 5 Wells Table
+      const tbody = document.getElementById('s5-wells-tbody');
+      tbody.innerHTML = '';
+      s.wells.forEach((w) => {
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td class="py-2 px-3 font-semibold">${w.id} (${w.dist})</td>
+          <td class="py-2 px-3 font-bold">${w.depthFt} ft / ${ftToM(w.depthFt)} m</td>
+          <td class="py-2 px-3">${w.yield}</td>
+          <td class="py-2 px-3 font-bold ${w.success ? 'text-emerald-700 dark:text-emerald-400' : 'text-red-600 dark:text-red-400'}">${w.success ? t.statusSuccess : t.statusFailed}</td>
+        `;
+        tbody.appendChild(tr);
+      });
+
+      // Stage 5 Operators Summary
+      const opList = document.getElementById('s5-operators-list');
+      opList.innerHTML = '';
+      s.operators.forEach((op) => {
+        const div = document.createElement('div');
+        div.className = 'p-3 rounded-xl gs-subtle text-xs';
+        div.innerHTML = `
+          <div class="font-bold">${op.name} <span class="text-amber-600">★ ${op.rating}</span></div>
+          <div class="gs-text-sec mt-0.5">${op.rig} · ${op.loc}</div>
+          <div class="font-mono font-semibold mt-0.5">${op.phone}</div>
+        `;
+        opList.appendChild(div);
+      });
+
+      // Actionable Recommendations
+      const recs = currentLang === 'ta'
+        ? [
+            `ஆழ்துளை கிணறு தோண்டும் முன் உள்ளூர் புவி இயற்பியல் (VES) மின்தடை ஆய்வை அவசியம் மேற்கொள்ளவும்.`,
+            `வரைபடத்தில் சிவப்பு (RED: ${s.zones.red[0]}+ ft / ${ftToM(s.zones.red[0])}+ m) எனக் குறிக்கப்பட்ட வறண்ட மண்டலங்களைத் தவிர்த்து, பச்சை மண்டலத்தில் கள ஆய்வு செய்க.`,
+            `நிலத்தடி நீரைப் பாதுகாக்க மழைநீர் சேகரிப்பு / செறிவூட்டல் குழியை (Recharge Pit) அமைக்கவும்.`,
+          ]
+        : [
+            `Conduct a local Vertical Electrical Sounding (VES) geophysical field survey at the exact drilling point before mobilizing a rig.`,
+            `Prioritize field verification inside the GREEN zone (${s.zones.green[0]}–${s.zones.green[1]} ft / ${ftToM(s.zones.green[0])}–${ftToM(s.zones.green[1])} m) and avoid RED-marked high dry-bore zones (${s.zones.red[0]}+ ft / ${ftToM(s.zones.red[0])}+ m).`,
+            s.potential === 'LOW'
+              ? `Because this block is flagged as ${s.blockStatus}, prioritize rainwater recharge structures and consult a certified hydrogeologist before speculative drilling.`
+              : `Install a farm rainwater recharge pit near the borewell to sustain long-term aquifer yield under SDG 15.`,
+          ];
+
+      const recUl = document.getElementById('s5-recommendations');
+      recUl.innerHTML = '';
+      recs.forEach((r) => {
+        const li = document.createElement('li');
+        li.className = 'flex items-start gap-2';
+        li.innerHTML = `<span class="text-emerald-600 font-bold mt-0.5">✓</span><span>${r}</span>`;
+        recUl.appendChild(li);
+      });
+    }
+
+    function downloadReportTxt() {
+      const s = selectedSite;
+      const lines = [
+        '============================================================',
+        '              GEOSENSE GROUNDWATER SITE REPORT              ',
+        '       Before You Drill, Know Your Ground. (UN SDG 15)      ',
+        '============================================================',
+        `Report ID       : ${currentReportId}`,
+        `Generated On    : ${new Date().toLocaleString()}`,
+        `Location        : ${s.nameEn}, ${s.districtEn}, Tamil Nadu`,
+        `Coordinates     : ${s.lat.toFixed(4)}° N, ${s.lng.toFixed(4)}° E`,
+        '',
+        '--- EXECUTIVE SUMMARY ---',
+        `Groundwater Potential : ${s.potential}`,
+        `Possibility Score     : ${s.possibility}%`,
+        `Estimated Depth Range : ${s.depthMinFt} - ${s.depthMaxFt} ft (${ftToM(s.depthMinFt)} - ${ftToM(s.depthMaxFt)} m)`,
+        `Evidence Quality      : ${s.evidenceEn}`,
+        `Risk Level            : ${s.riskEn}`,
+        `Block Status          : ${s.blockStatus}`,
+        '',
+        '--- COLOUR-CODED MICRO-ZONES ---',
+        `GREEN  (Good)     : ${s.zones.green[0]}-${s.zones.green[1]} ft (${ftToM(s.zones.green[0])}-${ftToM(s.zones.green[1])} m)`,
+        `YELLOW (Moderate) : ${s.zones.yellow[0]}-${s.zones.yellow[1]} ft (${ftToM(s.zones.yellow[0])}-${ftToM(s.zones.yellow[1])} m)`,
+        `RED    (Extreme)  : ${s.zones.red[0]}+ ft (${ftToM(s.zones.red[0])}+ m) - High Dry Bore Risk`,
+        '',
+        '--- GEOLOGICAL PROFILE ---',
+        `Formation       : ${s.formationEn}`,
+        `Annual Rainfall : ~${s.rainfallMm} mm/yr`,
+        `Elevation/Slope : ${s.elevationM} m (${s.slopeEn})`,
+        '',
+        '--- NEARBY BOREWELL HISTORY (ILLUSTRATIVE) ---',
+        ...s.wells.map(
+          (w) => `• ${w.id} (${w.dist}) | ${w.depthFt} ft (${ftToM(w.depthFt)} m) | ${w.year} | ${w.yield} | ${w.success ? 'Successful' : 'Failed / Dry'}`
+        ),
+        '',
+        '--- SUGGESTED LOCAL BOREWELL OPERATORS (SAMPLE) ---',
+        ...s.operators.map((op) => `• ${op.name} (${op.loc}) | ${op.rig} | ${op.phone}`),
+        '',
+        '--- DATA REFERENCES ---',
+        '• CGWB Aquifer Mapping | Ground Water Resource Assessment | ISRO Bhuvan GWIS',
+        '',
+        '--- IMPORTANT DISCLAIMER ---',
+        'GeoSense supports evidence-informed decisions and does NOT guarantee',
+        'groundwater at one exact point. All GIS outputs and illustrative well',
+        'records must be verified through a local geophysical field survey before drilling.',
+        '============================================================',
+      ];
+
+      const blob = new Blob([lines.join('\n')], { type: 'text/plain;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `GeoSense_Site_Report_${s.id}.txt`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast(i18n[currentLang].toastDownload);
+    }
+
+    // =========================================================================
+    // 12. TOAST UTILITY & BOOTSTRAP
+    // =========================================================================
+    let toastTimer;
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      document.getElementById('toast-text').textContent = msg;
+      el.classList.remove('hidden');
+      el.classList.add('flex');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        el.classList.add('hidden');
+        el.classList.remove('flex');
+      }, 2800);
+    }
+
+    // Close autocomplete when clicking outside
+    document.addEventListener('click', (e) => {
+      const box = document.getElementById('autocomplete-list');
+      const input = document.getElementById('tn-search-input');
+      if (box && input && !box.contains(e.target) && e.target !== input) {
+        box.classList.add('hidden');
+      }
+    });
+
+    // Initialize defaults on page load
+    window.addEventListener('DOMContentLoaded', () => {
+      updateThemeIcons();
+      updateMapStyleButtons();
+      setLanguage('en');
+    });
+  </script>
+</body>
+</html>
